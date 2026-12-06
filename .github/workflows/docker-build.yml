@@ -7,7 +7,7 @@ env:
 on:
   push:
     branches: [ main ]
-    paths-ignore: [ '**.md','docker-compose.yml' ]
+    paths-ignore: [ '**.md','docker-compose.yml','server/**','Cargo.toml','Cargo.lock','rust-toolchain.toml','clippy.toml' ]
   pull_request:
     branches: [ main ]
 

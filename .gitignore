@@ -46,3 +46,6 @@ data/path_stats.json
 data/node_id
 data/reset_seen
 .gocache
+
+# Rust
+/target/
