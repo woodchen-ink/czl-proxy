@@ -46,6 +46,7 @@ pub async fn security(
         .as_ref()
         .is_some_and(|p| p.is_blocked(&path, referer))
     {
+        state.metrics.record_global_referer_blocked(referer, &path);
         return text_error(StatusCode::FORBIDDEN, "Forbidden: referer not allowed");
     }
 

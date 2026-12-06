@@ -3,6 +3,8 @@
 use crate::cache::Caches;
 use crate::config::ConfigManager;
 use crate::d1::{ConfigSync, D1Client, D1Env, RemoteConfig, migrations};
+use crate::heartbeat::{Heartbeat, RESET_SEEN_FILE};
+use crate::metrics::Metrics;
 use crate::proxy::probe::Probe;
 use crate::proxy::{mirror, upstream};
 use crate::runtime::{Live, Snapshot};
@@ -20,6 +22,8 @@ const MIGRATION_TIMEOUT: Duration = Duration::from_secs(30);
 const CONFIG_FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 /// 停服时等在途请求的上限 (容器停止宽限期一般 10s)
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
+/// 停服前最后一次心跳的上限 (与等在途请求合计不超过容器宽限期)
+const FINAL_BEAT_TIMEOUT: Duration = Duration::from_secs(4);
 
 /// 进程级共享状态
 pub struct AppState {
@@ -39,6 +43,8 @@ pub struct AppState {
     pub caches: Caches,
     /// 中控根地址 (清缓存转发用); 未配置中控时为空
     pub hub_base: Option<String>,
+    pub metrics: Arc<Metrics>,
+    pub heartbeat: Heartbeat,
 }
 
 /// 启动阶段得到的身份与配置, 其余运行时字段由 [`assemble`] 补齐
@@ -57,6 +63,9 @@ pub fn now_ms() -> i64 {
 
 pub async fn run() -> anyhow::Result<()> {
     let state = Arc::new(assemble(init().await?)?);
+    state.metrics.start();
+    state.heartbeat.restore(&state).await;
+    Heartbeat::spawn(&state);
     state.caches.start();
     spawn_config_watcher(&state);
     spawn_ban_cleanup(&state);
@@ -95,7 +104,15 @@ pub async fn run() -> anyhow::Result<()> {
             server.abort();
         }
     };
-    tokio::join!(state.caches.save_all(), drain);
+    // 心跳在等在途请求之后: 让最后一批请求的统计也报上去
+    let report = async {
+        drain.await;
+        let beat = state.heartbeat.beat(&state);
+        if tokio::time::timeout(FINAL_BEAT_TIMEOUT, beat).await.is_err() {
+            warn!("停服前心跳未在时限内完成");
+        }
+    };
+    tokio::join!(state.caches.save_all(), report);
     info!("服务已停止");
     Ok(())
 }
@@ -113,6 +130,8 @@ fn assemble(core: Core) -> anyhow::Result<AppState> {
         bans: BanManager::load(BAN_FILE),
         caches,
         hub_base: hub_base_from_env(),
+        metrics: Metrics::new(),
+        heartbeat: Heartbeat::new(RESET_SEEN_FILE),
         node_id: core.node_id,
         config: core.config,
         sync: core.sync,

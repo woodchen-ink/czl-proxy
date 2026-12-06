@@ -17,6 +17,7 @@ dashmap = "6.2.1"
 dotenvy = "0.15.7"
 futures-util = { version = "0.3.34", default-features = false }
 hex = "0.4.3"
+http-body = "1.1.0"
 percent-encoding = "2.3.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "stream"] }
 rust-web-utils = { version = "0.1.2", default-features = false, features = ["iputil", "axum"] }

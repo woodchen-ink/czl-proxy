@@ -8,6 +8,8 @@ use axum::routing::get;
 use czl_proxy::app::AppState;
 use czl_proxy::cache::Caches;
 use czl_proxy::config::ConfigManager;
+use czl_proxy::heartbeat::Heartbeat;
+use czl_proxy::metrics::Metrics;
 use czl_proxy::proxy::probe::Probe;
 use czl_proxy::proxy::{mirror, upstream};
 use czl_proxy::runtime::{Live, Snapshot};
@@ -68,7 +70,7 @@ fn upstream_b() -> Router {
         .fallback(|| async { StatusCode::NOT_FOUND.into_response() })
 }
 
-async fn node(a: &str, b: &str, dir: &std::path::Path) -> String {
+async fn node(a: &str, b: &str, dir: &std::path::Path) -> (String, Arc<Metrics>) {
     let cfg = json!({
         "MAP": {
             "/p": {"DefaultTarget": a, "DefaultTargets": [a, b], "Enabled": true},
@@ -92,6 +94,8 @@ async fn node(a: &str, b: &str, dir: &std::path::Path) -> String {
     )
     .unwrap();
     caches.start();
+    let metrics = Metrics::new();
+    metrics.start();
     let state = AppState {
         node_id: "test-1".into(),
         live: Live::new(Snapshot::build(config.current(), "test-1")),
@@ -103,8 +107,13 @@ async fn node(a: &str, b: &str, dir: &std::path::Path) -> String {
         bans: BanManager::load(dir.join("bans.json").to_str().unwrap()),
         caches,
         hub_base: None,
+        metrics: Arc::clone(&metrics),
+        heartbeat: Heartbeat::new(dir.join("reset_seen")),
     };
-    spawn(czl_proxy::router::build(Arc::new(state))).await
+    (
+        spawn(czl_proxy::router::build(Arc::new(state))).await,
+        metrics,
+    )
 }
 
 #[tokio::test]
@@ -112,7 +121,7 @@ async fn proxy_paths() {
     let dir = tempfile::tempdir().unwrap();
     let a = spawn(upstream_a()).await;
     let b = spawn(upstream_b()).await;
-    let n = node(&a, &b, dir.path()).await;
+    let (n, metrics) = node(&a, &b, dir.path()).await;
     let c = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .build()
@@ -229,13 +238,25 @@ async fn proxy_paths() {
         let r = c.get(format!("{n}/nope")).send().await.unwrap();
         assert_eq!(r.status(), StatusCode::NOT_FOUND);
     }
+
+    // 统计: 响应体下发完才记一条, 字节数为实际下发量; 未匹配的不计
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    let live = metrics.live();
+    assert_eq!(live.active_requests, 0);
+    let p = live.path_stats.iter().find(|s| s.path == "/p").unwrap();
+    assert_eq!(p.counters.cache_hits, 2);
+    assert!(p.counters.bytes_transferred >= 12);
+    let g = live.path_stats.iter().find(|s| s.path == "/g").unwrap();
+    assert_eq!((g.counters.status_3xx, g.counters.status_4xx), (1, 1));
+    assert!(live.path_stats.iter().all(|s| s.path != "/nope"));
+    assert!(live.recent_requests.iter().any(|r| r.path == "/r/x y.txt"));
 }
 
 #[tokio::test]
 async fn bans_after_threshold_via_forwarded_ip() {
     let dir = tempfile::tempdir().unwrap();
     let a = spawn(upstream_a()).await;
-    let n = node(&a, &a, dir.path()).await;
+    let (n, _) = node(&a, &a, dir.path()).await;
     let c = reqwest::Client::new();
     // 本机连入视为反代, 取 XFF 最右一项作为访客
     let get = || {

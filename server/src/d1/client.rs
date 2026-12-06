@@ -1,6 +1,4 @@
-//! 中控 REST 旧协议客户端 (Bearer API_TOKEN): 配置拉取 / 迁移推送 / 通用 SQL
-//!
-//! 统计上报 (`/metrics/bulk`) 等端点随指标模块一起补上。
+//! 中控 REST 旧协议客户端 (Bearer API_TOKEN): 配置拉取 / 迁移推送 / 通用 SQL; 心跳上报见 `bulk.rs`
 
 use super::columns::{ConfigMap, ConfigOther};
 use reqwest::Method;
@@ -69,7 +67,7 @@ impl D1Client {
     }
 
     /// 发请求, 要求 200, 返回响应 JSON
-    async fn call<B: Serialize>(
+    pub(super) async fn call<B: Serialize>(
         &self,
         method: Method,
         path: &str,
@@ -96,7 +94,10 @@ impl D1Client {
     }
 
     /// 取响应里的某个字段并反序列化; 字段缺失或为 null 时取默认值
-    fn field<T: DeserializeOwned + Default>(mut v: Value, key: &str) -> Result<T, D1Error> {
+    pub(super) fn field<T: DeserializeOwned + Default>(
+        mut v: Value,
+        key: &str,
+    ) -> Result<T, D1Error> {
         match v.get_mut(key).map(Value::take) {
             None | Some(Value::Null) => Ok(T::default()),
             Some(inner) => serde_json::from_value(inner).map_err(D1Error::Decode),

@@ -3,6 +3,7 @@
 use super::{ReqCtx, cache_hit, found, not_found, raw_url, request_host, text_error};
 use crate::app::AppState;
 use crate::cache::{CacheKey, CacheManager, content_length, tee};
+use crate::metrics::{Outcome, RefererAction, RequestMeter};
 use crate::proxy::headers::{
     ALT_TARGET, CACHE_HIT, add_vary_accept, apply_cache_control, apply_svg_sandbox, copy_filtered,
     path_cache_control,
@@ -32,6 +33,9 @@ pub async fn serve(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
     };
     let entry = m.entry;
     let (parts, body) = req.into_parts();
+    let host = request_host(&parts.headers, &parts.uri);
+    let meter = RequestMeter::begin(&state.metrics, ctx, &parts.headers, host.clone());
+    let prefix = entry.prefix.as_str();
     let query = parts.uri.query().unwrap_or_default().to_owned();
     let hv = |name| {
         parts
@@ -50,13 +54,17 @@ pub async fn serve(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
     {
         let location = build_redirect_url(target, &m.target_path, &query);
         info!(path = %ctx.path, referer, location, "Referer 分流 302");
-        return found(&location);
+        let resp = found(&location);
+        let outcome = Outcome::referer(RefererAction::Redirected);
+        meter.record(prefix, resp.status().as_u16(), outcome);
+        return resp;
     }
     if entry
         .referer_policy
         .as_ref()
         .is_some_and(|p| p.is_blocked(&ctx.path, referer))
     {
+        meter.record(prefix, 403, Outcome::referer(RefererAction::Blocked));
         return text_error(StatusCode::FORBIDDEN, "Forbidden: referer not allowed");
     }
 
@@ -82,13 +90,12 @@ pub async fn serve(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
     {
         resp.headers_mut()
             .insert(ALT_TARGET, HeaderValue::from_static("0"));
-        return resp;
+        return meter.wrap(prefix, resp, Outcome::hit(item.size));
     }
 
     let rule = if entry.ext.is_empty() {
         None
     } else {
-        let host = request_host(&parts.headers, &parts.uri);
         select_rule(
             &state.probe,
             &entry.ext,
@@ -106,7 +113,9 @@ pub async fn serve(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
         _ => None,
     };
     if let Some(base) = redirect_base {
-        return found(&build_redirect_url(base, &m.target_path, &query));
+        let resp = found(&build_redirect_url(base, &m.target_path, &query));
+        meter.record(prefix, resp.status().as_u16(), Outcome::plain());
+        return resp;
     }
 
     let (targets, alt) = match rule {
@@ -137,13 +146,14 @@ pub async fn serve(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
         self_heal(cm, &url);
     }
     let store = key.filter(|_| status == StatusCode::OK && cm.is_enabled());
-    into_response(
+    let resp = into_response(
         up.response,
         alt || up.failed_over,
         is_image,
         &cache_control,
         store.map(|k| (Arc::clone(cm), k)),
-    )
+    );
+    meter.wrap(prefix, resp, Outcome::origin())
 }
 
 /// 源站 404 时清掉本地对该 URL 的残留缓存 (先 O(1) 探测, 命中才全量清)

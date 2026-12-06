@@ -5,6 +5,8 @@ pub mod cache;
 pub mod config;
 pub mod d1;
 pub mod handler;
+pub mod heartbeat;
+pub mod metrics;
 pub mod middleware;
 pub mod node_id;
 pub mod proxy;

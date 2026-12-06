@@ -1,8 +1,9 @@
 //! `/mirror/<url>`: 任意 URL 透传, 带 CORS; 出站防护见 [`crate::proxy::mirror`]
 
-use super::{ReqCtx, cache_hit, raw_url, text_error};
+use super::{ReqCtx, cache_hit, raw_url, request_host, text_error};
 use crate::app::AppState;
 use crate::cache::{CacheKey, content_length, tee};
+use crate::metrics::{Outcome, RequestMeter};
 use crate::proxy::headers::{
     CACHE_HIT, apply_cache_control, apply_svg_sandbox, copy_filtered, mirror_cache_config,
     path_cache_control,
@@ -17,6 +18,8 @@ use std::time::Duration;
 use tracing::warn;
 
 const RESPONSE_HEADER_TIMEOUT: Duration = Duration::from_secs(30);
+/// mirror 请求在逐路径统计里的键
+const STATS_PREFIX: &str = "/mirror";
 
 const CORS: [(header::HeaderName, &str); 3] = [
     (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
@@ -55,6 +58,8 @@ async fn forward(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
         }
     };
     let (parts, body) = req.into_parts();
+    let host = request_host(&parts.headers, &parts.uri);
+    let meter = RequestMeter::begin(&state.metrics, ctx, &parts.headers, host);
     let cfg = state.live.get().config.clone();
     let mirror_cfg = mirror_cache_config(&cfg);
     let cache_control = path_cache_control(Some(mirror_cfg), &cfg.cache);
@@ -65,7 +70,7 @@ async fn forward(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
         && let Some(item) = cm.get(key, false)
         && let Some(resp) = cache_hit::serve(cm, key, &item, &parts, &cache_control).await
     {
-        return resp;
+        return meter.wrap(STATS_PREFIX, resp, Outcome::hit(item.size));
     }
 
     let headers = upstream_headers(&parts.headers, &url);
@@ -111,7 +116,7 @@ async fn forward(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
     let mut out = Response::new(body);
     *out.status_mut() = status;
     *out.headers_mut() = h;
-    out
+    meter.wrap(STATS_PREFIX, out, Outcome::origin())
 }
 
 fn upstream_headers(orig: &HeaderMap, url: &reqwest::Url) -> HeaderMap {
