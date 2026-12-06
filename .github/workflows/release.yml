@@ -1,4 +1,8 @@
-name: Build and Push Docker Image
+name: Release Node
+
+# 节点只在打 tag 时发版: push `v<年.月.序号>` (须与 server/Cargo.toml 的 version 一致) →
+# 构建双架构程序 → 推镜像 (<tag> + latest) → 发 GitHub Release → 登记到中控, 在「节点」页滚动发布。
+# 改中控 / 前端 / 文档不触发; PR 动到节点代码时只做构建检查。
 
 env:
   REGISTRY: ghcr.io
@@ -6,10 +10,10 @@ env:
 
 on:
   push:
-    branches: [ main ]
-    paths-ignore: [ '**.md','docker-compose.yml','web/**','cloudflare-worker/**' ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+    paths: [ 'server/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'clippy.toml', 'build.Dockerfile', 'Dockerfile', '.github/workflows/release.yml' ]
 
 jobs:
   build-backend:
@@ -20,19 +24,30 @@ jobs:
             runner: ubuntu-latest
           - arch: arm64
             runner: ubuntu-24.04-arm
-    # 原生 runner 各自编译 (aws-lc 走 QEMU 交叉太慢), 产物名沿用 czl-proxy-<arch>
+    # 原生 runner 各自编译 (aws-lc 走 QEMU 交叉太慢)
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check tag matches crate version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          CRATE=$(sed -n 's/^version = "\(.*\)"/\1/p' server/Cargo.toml | head -1)
+          if [ "${GITHUB_REF_NAME}" != "v${CRATE}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} 与 server/Cargo.toml 的 version ${CRATE} 不一致"
+            exit 1
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Build binary
         run: |
-          # 构建时刻而非提交时间: 同一提交的 main 构建与 tag 构建也要能区分 (自更新据此判断镜像是否换过)
-          docker buildx build -f build.Dockerfile --build-arg CZL_PROXY_VERSION=${GITHUB_SHA::7} --build-arg CZL_PROXY_BUILD_TIME=$(date +%s) --output type=local,dest=out .
+          # 构建时刻编进程序, 自更新据此判断镜像是否换过
+          VERSION=${GITHUB_REF_NAME}
+          [ "${GITHUB_REF_TYPE}" = tag ] || VERSION=dev-${GITHUB_SHA::7}
+          docker buildx build -f build.Dockerfile --build-arg CZL_PROXY_VERSION=${VERSION} --build-arg CZL_PROXY_BUILD_TIME=$(date +%s) --output type=local,dest=out .
           mv out/czl-proxy czl-proxy-${{ matrix.arch }}
 
       - name: Upload binary artifact
@@ -43,11 +58,11 @@ jobs:
 
   docker:
     needs: [build-backend]
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -68,35 +83,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest
-
       - name: Create Docker build context
         run: |
           mkdir -p docker-context
           cp Dockerfile docker-context/
           cp czl-proxy-amd64/czl-proxy-amd64 docker-context/czl-proxy.amd64
           cp czl-proxy-arm64/czl-proxy-arm64 docker-context/czl-proxy.arm64
-  
+
       - name: Build and push Docker images
         uses: docker/build-push-action@v6
         with:
           context: docker-context
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
 
-  # 发布节点程序供中控滚动升级: 每个 main 提交一个 build-<sha7> Release (只保留最近 20 个),
-  # 然后把版本登记到中控。节点增减都在中控页面里管理, 这里不随节点变化
+  # 发 Release 并登记到中控; 节点增减都在中控页面里管理, 这里不随节点变化
   release:
     needs: [build-backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -108,47 +115,31 @@ jobs:
         uses: actions/download-artifact@v4
 
       - name: Create GitHub release
-        id: rel
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          VERSION=${GITHUB_SHA::7}
-          TAG="build-${VERSION}"
           mkdir -p dist
           cp czl-proxy-amd64/czl-proxy-amd64 dist/czl-proxy-linux-amd64
           cp czl-proxy-arm64/czl-proxy-arm64 dist/czl-proxy-linux-arm64
           (cd dist && sha256sum czl-proxy-linux-* > SHA256SUMS)
-          TITLE=$(git log -1 --format=%s)
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes "$TITLE" || gh release upload "$TAG" dist/* --clobber
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
       - name: Register release with control panel
         env:
           CONTROL_URL: ${{ secrets.CONTROL_URL }}
           CONTROL_API_TOKEN: ${{ secrets.CONTROL_API_TOKEN }}
-          VERSION: ${{ steps.rel.outputs.version }}
-          TAG: ${{ steps.rel.outputs.tag }}
         run: |
           set -e
           if [ -z "$CONTROL_URL" ] || [ -z "$CONTROL_API_TOKEN" ]; then
             echo "::warning::未配置 CONTROL_URL / CONTROL_API_TOKEN, 中控看不到这个版本, 只能手动在 Dokploy 更新"
             exit 0
           fi
+          TAG=${GITHUB_REF_NAME}
           BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           asset() {
             local f="dist/czl-proxy-linux-$1"
             jq -n --arg url "$BASE/czl-proxy-linux-$1" --arg sha "$(sha256sum "$f" | cut -d' ' -f1)" --argjson size "$(stat -c %s "$f")" '{url: $url, sha256: $sha, size: $size}'
           }
-          BODY=$(jq -n --arg version "$VERSION" --argjson build_time "$(date +%s)" --arg title "$(git log -1 --format=%s)" --argjson amd64 "$(asset amd64)" --argjson arm64 "$(asset arm64)" '{version: $version, build_time: $build_time, title: $title, assets: {amd64: $amd64, arm64: $arm64}}')
+          BODY=$(jq -n --arg version "$TAG" --argjson build_time "$(date +%s)" --arg title "$(git log -1 --format=%s)" --argjson amd64 "$(asset amd64)" --argjson arm64 "$(asset arm64)" '{version: $version, build_time: $build_time, title: $title, assets: {amd64: $amd64, arm64: $arm64}}')
           curl -fsS -X POST "${CONTROL_URL%/}/node/releases" -H "Authorization: Bearer $CONTROL_API_TOKEN" -H "Content-Type: application/json" -d "$BODY"
-
-      - name: Prune old releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release list --limit 200 --json tagName,createdAt --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[20:] | .[].tagName' |
-          while read -r tag; do
-            gh release delete "$tag" --yes --cleanup-tag || true
-          done
