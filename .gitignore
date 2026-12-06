@@ -49,3 +49,7 @@ data/reset_seen
 
 # Rust
 /target/
+
+# Docker 构建产出的节点程序
+czl-proxy.amd64
+czl-proxy.arm64
