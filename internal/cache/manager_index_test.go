@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 )
 
 var indexTestConfig = &config.CacheConfig{MaxAge: 30, CleanupTick: 5, MaxCacheSize: 1}

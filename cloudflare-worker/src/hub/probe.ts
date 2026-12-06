@@ -20,7 +20,7 @@ export async function probeOrigin(originHost: string, timeoutMs = 6000): Promise
 	try {
 		const resp = await fetch(`https://${originHost}/__proxy-go/health`, {
 			method: 'GET',
-			headers: { 'User-Agent': 'proxy-go-hub-probe/1' },
+			headers: { 'User-Agent': 'czl-proxy-hub-probe/1' },
 			signal: AbortSignal.timeout(timeoutMs),
 			redirect: 'manual',
 			cf: { cacheTtl: 0, cacheEverything: false },

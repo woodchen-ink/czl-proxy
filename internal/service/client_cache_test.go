@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	"proxy-go/internal/cache"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/cache"
+	"czl-proxy/internal/config"
 )
 
 func TestClientCacheControl(t *testing.T) {

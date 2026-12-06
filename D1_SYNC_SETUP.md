@@ -1,6 +1,6 @@
 # D1 同步部署指南
 
-proxy-go 用 Cloudflare D1 在多节点间同步配置和指标。下面是两条部署路径：**一键部署（推荐）** 和 **本地部署（改源码时用）**。
+czl-proxy 用 Cloudflare D1 在多节点间同步配置和指标。下面是两条部署路径：**一键部署（推荐）** 和 **本地部署（改源码时用）**。
 
 ---
 
@@ -45,9 +45,9 @@ Workflow 会自动完成：
 - 把 API Token 注入 Worker secret
 - 部署 Worker 并打印访问 URL
 
-> Schema 建表由 proxy-go 启动时通过 worker 的通用 SQL endpoint 推送, 不需要在此步骤手动应用 migration。
+> Schema 建表由 czl-proxy 启动时通过 worker 的通用 SQL endpoint 推送, 不需要在此步骤手动应用 migration。
 
-### 5. 把结果写回 proxy-go
+### 5. 把结果写回 czl-proxy
 
 Workflow 跑完后进入 **Summary** 页面，会显示三行：
 
@@ -57,7 +57,7 @@ D1_SYNC_URL=https://proxy-go-sync.<你的子域>.workers.dev
 D1_SYNC_TOKEN=<自动生成的 token>
 ```
 
-加到 proxy-go 的 `.env` 或 `docker-compose.yml`，重启 proxy-go 即可。
+加到 czl-proxy 的 `.env` 或 `docker-compose.yml`，重启 czl-proxy 即可。
 
 > ⚠️ Token 只在 Summary 显示一次，刷新后无法再查看。丢失后重新跑 workflow 并自己提供新 Token 即可。
 
@@ -67,7 +67,7 @@ D1_SYNC_TOKEN=<自动生成的 token>
 
 ```bash
 git clone <repo>
-cd proxy-go/cloudflare-worker
+cd czl-proxy/cloudflare-worker
 npm install
 
 # 1. 创建 D1 数据库
@@ -85,8 +85,8 @@ wrangler secret put API_TOKEN
 # 4. 部署
 npm run deploy
 
-# Schema 不需要手动建表 - proxy-go 启动会通过通用 SQL endpoint 推送
-# 应急路径 (proxy-go 暂时不可用 / D1 完全空): npm run d1:remote
+# Schema 不需要手动建表 - czl-proxy 启动会通过通用 SQL endpoint 推送
+# 应急路径 (czl-proxy 暂时不可用 / D1 完全空): npm run d1:remote
 ```
 
 注意事项：
@@ -95,9 +95,9 @@ npm run deploy
 
 ---
 
-## proxy-go 端配置
+## czl-proxy 端配置
 
-无论哪种部署方式，proxy-go 端都只需要这三个环境变量：
+无论哪种部署方式，czl-proxy 端都只需要这三个环境变量：
 
 ```bash
 D1_SYNC_ENABLED=true
@@ -134,10 +134,10 @@ D1_SYNC_TOKEN=<和 Worker 的 API_TOKEN 完全一致>
 A: D1 创建可能因 Token 权限不足失败，确认 Token 勾选了 `Account → D1:Edit`。
 
 **Q: Worker URL 是 `*.workers.dev`，能换成自定义域名吗？**
-A: 可以。在 Cloudflare Dashboard → Workers 找到该 Worker → **Triggers → Custom Domains** → 添加。proxy-go 端把 `D1_SYNC_URL` 换成自定义域名即可。
+A: 可以。在 Cloudflare Dashboard → Workers 找到该 Worker → **Triggers → Custom Domains** → 添加。czl-proxy 端把 `D1_SYNC_URL` 换成自定义域名即可。
 
 **Q: 部署后忘了 token，怎么办？**
-A: 重新跑 workflow，输入框里填一个新的（或留空让它生成）。Worker secret 会被覆盖，Summary 里能再看一次。同时 proxy-go 端要同步更新 `D1_SYNC_TOKEN`。
+A: 重新跑 workflow，输入框里填一个新的（或留空让它生成）。Worker secret 会被覆盖，Summary 里能再看一次。同时 czl-proxy 端要同步更新 `D1_SYNC_TOKEN`。
 
 **Q: 想完全删除部署？**
 A: Cloudflare Dashboard → Workers & Pages 里删除 Worker；Workers → D1 里删除数据库。

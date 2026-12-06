@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 )
 
 // newFailoverTestService 构造一个仅用于 failover 测试的 ProxyService。

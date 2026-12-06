@@ -3,8 +3,8 @@ package middleware
 import (
 	"fmt"
 	"net/http"
-	"proxy-go/internal/metrics"
-	"proxy-go/internal/security"
+	"czl-proxy/internal/metrics"
+	"czl-proxy/internal/security"
 	"strings"
 	"sync/atomic"
 	"time"

@@ -1,5 +1,5 @@
 /**
- * proxy-go 中控 (i-manage.czl.net)
+ * czl-proxy 中控 (i-manage.czl.net)
  *
  * 路由:
  *   /node/ws                 节点 WebSocket (Bearer API_TOKEN + X-Node-Id) → Hub DO

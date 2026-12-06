@@ -309,7 +309,7 @@ export async function handleLegacy(request: Request, env: Env): Promise<Response
 			if (path === '/' || path === '') {
 				return jsonResponse(
 					{
-						name: 'proxy-go-sync API v2',
+						name: 'czl-proxy control API v2',
 						version: '3.0.0',
 						endpoints: {
 							'POST /metrics/bulk': 'Node heartbeat: upload stats, receive config / reset state',

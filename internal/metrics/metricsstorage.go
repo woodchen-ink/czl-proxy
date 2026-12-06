@@ -3,7 +3,7 @@ package metrics
 import (
 	"log"
 	"path/filepath"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 	"time"
 )
 

@@ -1,6 +1,6 @@
-# Proxy-Go Sync Worker
+# CZL Proxy 中控 Worker
 
-proxy-go 的中控: 管理后台 (Next.js 静态导出, 来自 `../web/out`)、管理 API、节点 WebSocket 通道 (Hub Durable Object)、DNS 绑定与故障切换, 以及节点 D1 读写的 REST 旧协议。架构与约束见仓库根 `CLAUDE.md` 的「中控」一节。
+czl-proxy 的中控: 管理后台 (Next.js 静态导出, 来自 `../web/out`)、管理 API、节点 WebSocket 通道 (Hub Durable Object)、DNS 绑定与故障切换, 以及节点 D1 读写的 REST 旧协议。架构与约束见仓库根 `CLAUDE.md` 的「中控」一节。
 
 **部署前先构建前端** (`cd ../web && npm run build`), 否则静态资源目录为空。中控密钥用 `wrangler secret put` 设置: `CACHE_CLEAR_REMOTE_TOKEN` / `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` / `SESSION_SECRET` / `CRED_KEY` / `WECOM_WEBHOOK_URL`。自定义域名在 `wrangler.toml` 的 `routes` 里配置。
 
@@ -12,7 +12,7 @@ proxy-go 的中控: 管理后台 (Next.js 静态导出, 来自 `../web/out`)、�
 
 ### 1. Fork 仓库
 
-打开 [woodchen-ink/proxy-go](https://github.com/woodchen-ink/proxy-go) → 右上角 **Fork**。
+打开 [woodchen-ink/czl-proxy](https://github.com/woodchen-ink/czl-proxy) → 右上角 **Fork**。
 
 ### 2. 准备 Cloudflare 凭据
 
@@ -47,7 +47,7 @@ Workflow 会自动：
 
 > Schema 不需要在这一步建表 — Go 服务首次启动时会通过通用 SQL endpoint 把所有表/索引推到 D1。workflow 仍会调用 `wrangler d1 migrations apply` 当作冗余兜底, 失败也不影响。
 
-### 5. 把结果填回 proxy-go
+### 5. 把结果填回 czl-proxy
 
 部署完成后，**Workflow 的 Summary 页面**会显示：
 
@@ -57,7 +57,7 @@ D1_SYNC_URL=https://proxy-go-sync.<你的子域>.workers.dev
 D1_SYNC_TOKEN=<自动生成的 token>
 ```
 
-把这三行加到 proxy-go 的 `.env` 或 `docker-compose.yml`，重启 proxy-go 即可。
+把这三行加到 czl-proxy 的 `.env` 或 `docker-compose.yml`，重启 czl-proxy 即可。
 
 > ⚠️ Token 只在 Summary 页面显示一次，刷新后无法再次查看，请立即保存。如果丢失，重新跑 workflow 并提供自己的 API Token 即可覆盖。
 
@@ -134,9 +134,9 @@ D1 数据库使用列式存储:
 
 ---
 
-## 与 Proxy-Go 集成
+## 与 CZL Proxy 集成
 
-proxy-go 启动时:
+czl-proxy 启动时:
 - 通过 `/admin/sql/batch` + `/admin/sql/query` 推 schema (新表 / 新索引自动建出来, 已应用的跳过)
 - 从 D1 拉取最新配置 (本地 `data/config.json` 仅作 fallback)
 - 配置变更时即时同步到 D1 (带 3s 防抖窗口合并连续修改)

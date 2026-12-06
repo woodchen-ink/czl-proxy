@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"proxy-go/internal/cache"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/cache"
+	"czl-proxy/internal/config"
 )
 
 // newCacheBackedProxyService 构造一个带真实文件缓存的 ProxyService, 供 404 自愈测试使用。

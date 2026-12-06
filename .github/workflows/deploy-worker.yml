@@ -6,7 +6,7 @@ name: Deploy Cloudflare Worker
 #    - CLOUDFLARE_API_TOKEN  （在 https://dash.cloudflare.com/profile/api-tokens 创建，需要 D1:Edit + Workers Scripts:Edit + Account:Read）
 #    - CLOUDFLARE_ACCOUNT_ID （在 Cloudflare 任意域名 Overview 页面右下角）
 # 3. 进入 Actions → "Deploy Cloudflare Worker" → Run workflow
-# 4. 从 workflow 日志末尾获取 Worker URL 和 API Token，写入 proxy-go 的 .env
+# 4. 从 workflow 日志末尾获取 Worker URL 和 API Token，写入 czl-proxy 节点的 .env
 
 on:
   workflow_dispatch:
@@ -160,7 +160,7 @@ jobs:
           {
             echo "## ✅ 部署成功"
             echo ""
-            echo "请将以下三个值复制到 proxy-go 的环境变量（.env 或 docker-compose.yml）："
+            echo "请将以下三个值复制到 czl-proxy 节点的环境变量（.env 或 docker-compose.yml）："
             echo ""
             echo "\`\`\`bash"
             echo "D1_SYNC_ENABLED=true"

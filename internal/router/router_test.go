@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"proxy-go/internal/config"
-	"proxy-go/internal/handler"
+	"czl-proxy/internal/config"
+	"czl-proxy/internal/handler"
 )
 
 func TestSetupMainRoutesPrioritizesRemoteCacheEndpoint(t *testing.T) {

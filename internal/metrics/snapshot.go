@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"proxy-go/internal/models"
+	"czl-proxy/internal/models"
 )
 
 // RawPathStat 逐路径原始累计, 含 total_latency_ns (派生值由中控按合并后的原值重算)

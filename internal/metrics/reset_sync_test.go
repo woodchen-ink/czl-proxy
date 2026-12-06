@@ -3,7 +3,7 @@ package metrics
 import (
 	"os"
 	"path/filepath"
-	"proxy-go/internal/models"
+	"czl-proxy/internal/models"
 	"testing"
 )
 

@@ -14,7 +14,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
           <BrandLogo className="mb-2 size-14" />
-          <CardTitle className="text-2xl tracking-tight">Proxy Go 中控</CardTitle>
+          <CardTitle className="text-2xl tracking-tight">CZL Proxy 中控</CardTitle>
           <p className="mt-1 text-sm text-foreground-muted">使用 CZL Connect 单点登录</p>
         </CardHeader>
         <CardContent>

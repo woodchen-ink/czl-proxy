@@ -3,7 +3,7 @@ package service
 import (
 	"net/http"
 
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 )
 
 // resolveCacheConfig 返回该路径实际生效的缓存配置: 路径级优先, 缺失时回退全局。

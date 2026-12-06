@@ -4,9 +4,9 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"proxy-go/internal/config"
-	"proxy-go/internal/security"
-	"proxy-go/internal/utils"
+	"czl-proxy/internal/config"
+	"czl-proxy/internal/security"
+	"czl-proxy/internal/utils"
 	"strings"
 )
 

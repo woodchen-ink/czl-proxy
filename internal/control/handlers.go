@@ -7,8 +7,8 @@ import (
 	"log"
 	"time"
 
-	"proxy-go/internal/metrics"
-	"proxy-go/internal/upgrade"
+	"czl-proxy/internal/metrics"
+	"czl-proxy/internal/upgrade"
 )
 
 // runCommands 串行执行指令 (清缓存 / pulse 等可能耗时, 不阻塞读循环与保活)

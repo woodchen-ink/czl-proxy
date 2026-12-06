@@ -4,12 +4,12 @@ FROM alpine:latest
 ARG TARGETARCH
 WORKDIR /app
 
-COPY proxy-go.${TARGETARCH} /app/proxy-go
+COPY czl-proxy.${TARGETARCH} /app/czl-proxy
 
 RUN mkdir -p /app/data && \
-    chmod +x /app/proxy-go && \
+    chmod +x /app/czl-proxy && \
     apk add --no-cache ca-certificates tzdata
 
 EXPOSE 3336
 VOLUME ["/app/data"]
-ENTRYPOINT ["/app/proxy-go"]
+ENTRYPOINT ["/app/czl-proxy"]

@@ -3,8 +3,8 @@ package service
 import (
 	"log"
 	"net/http"
-	"proxy-go/internal/config"
-	"proxy-go/internal/utils"
+	"czl-proxy/internal/config"
+	"czl-proxy/internal/utils"
 	"strings"
 )
 

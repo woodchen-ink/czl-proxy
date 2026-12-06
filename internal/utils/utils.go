@@ -7,7 +7,7 @@ import (
 	"net/http"
 	neturl "net/url"
 	"path/filepath"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 	"runtime"
 	"sort"
 	"strings"

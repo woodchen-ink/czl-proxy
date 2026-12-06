@@ -6,7 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"proxy-go/internal/security"
+	"czl-proxy/internal/security"
 	"strings"
 	"time"
 )

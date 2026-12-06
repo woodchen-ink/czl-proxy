@@ -34,7 +34,7 @@ import (
 
 const (
 	binDir      = "data/bin"
-	binName     = "proxy-go"
+	binName     = "proxy-go" // 持久卷里的文件名, 旧镜像程序按它找自更新程序, 不随改名
 	stateName   = "release.json"
 	maxBinSize  = 200 << 20
 	verifyLimit = 15 * time.Second

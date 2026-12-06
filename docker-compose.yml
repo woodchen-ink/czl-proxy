@@ -1,7 +1,7 @@
 services:
   proxy:
-    image: ghcr.io/woodchen-ink/proxy-go:latest
-    container_name: proxy-go
+    image: ghcr.io/woodchen-ink/czl-proxy:latest
+    container_name: czl-proxy
     ports:
       - "3336:3336"
     volumes:

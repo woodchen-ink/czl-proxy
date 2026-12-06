@@ -13,7 +13,7 @@ export async function notifyWecom(webhook: string | undefined, level: NoticeLeve
 	const content = [
 		`### <font color="${level}">${title}</font>`,
 		...lines.filter(Boolean).map((l) => `> ${l}`),
-		`> <font color="comment">${formatLocalDateTime(Date.now())} · proxy-go 中控</font>`,
+		`> <font color="comment">${formatLocalDateTime(Date.now())} · czl-proxy 中控</font>`,
 	].join('\n');
 	try {
 		const resp = await fetch(webhook, {

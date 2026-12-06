@@ -3,7 +3,7 @@ package metrics
 import (
 	"fmt"
 	"net/url"
-	"proxy-go/internal/models"
+	"czl-proxy/internal/models"
 	"strings"
 	"sync"
 	"sync/atomic"

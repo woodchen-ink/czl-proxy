@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	d1sync "proxy-go/pkg/sync"
+	d1sync "czl-proxy/pkg/sync"
 )
 
 // 重置代际的节点侧状态

@@ -17,19 +17,19 @@ import (
 
 	"golang.org/x/net/websocket"
 
-	"proxy-go/internal/cache"
-	"proxy-go/internal/config"
-	"proxy-go/internal/metrics"
-	"proxy-go/internal/security"
-	"proxy-go/internal/service"
-	"proxy-go/internal/upgrade"
-	d1sync "proxy-go/pkg/sync"
+	"czl-proxy/internal/cache"
+	"czl-proxy/internal/config"
+	"czl-proxy/internal/metrics"
+	"czl-proxy/internal/security"
+	"czl-proxy/internal/service"
+	"czl-proxy/internal/upgrade"
+	d1sync "czl-proxy/pkg/sync"
 )
 
-// Version 由构建注入 (-ldflags "-X proxy-go/internal/control.Version=v1.2.3"), 上报给中控展示
+// Version 由构建注入 (-ldflags "-X czl-proxy/internal/control.Version=v1.2.3"), 上报给中控展示
 var Version = "dev"
 
-// BuildTime 构建对应提交的 unix 秒 (-ldflags "-X proxy-go/internal/control.BuildTime=..."),
+// BuildTime 构建对应提交的 unix 秒 (-ldflags "-X czl-proxy/internal/control.BuildTime=..."),
 // 自更新据此区分镜像程序与 data/bin 程序; 本地构建为空
 var BuildTime = ""
 

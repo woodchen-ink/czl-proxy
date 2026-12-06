@@ -39,13 +39,13 @@ jobs:
         run: |
           # 构建时刻而非提交时间: 同一提交的 main 构建与 tag 构建也要能区分 (自更新据此判断镜像是否换过)
           BUILD_TIME=$(date +%s)
-          go build -ldflags "-X proxy-go/internal/control.Version=${GITHUB_SHA::7} -X proxy-go/internal/control.BuildTime=${BUILD_TIME}" -o proxy-go-${{ matrix.arch }}
+          go build -ldflags "-X czl-proxy/internal/control.Version=${GITHUB_SHA::7} -X czl-proxy/internal/control.BuildTime=${BUILD_TIME}" -o czl-proxy-${{ matrix.arch }}
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
-          name: proxy-go-${{ matrix.arch }}
-          path: proxy-go-${{ matrix.arch }}
+          name: czl-proxy-${{ matrix.arch }}
+          path: czl-proxy-${{ matrix.arch }}
 
   docker:
     needs: [build-backend]
@@ -86,8 +86,8 @@ jobs:
         run: |
           mkdir -p docker-context
           cp Dockerfile docker-context/
-          cp proxy-go-amd64/proxy-go-amd64 docker-context/proxy-go.amd64
-          cp proxy-go-arm64/proxy-go-arm64 docker-context/proxy-go.arm64
+          cp czl-proxy-amd64/czl-proxy-amd64 docker-context/czl-proxy.amd64
+          cp czl-proxy-arm64/czl-proxy-arm64 docker-context/czl-proxy.arm64
   
       - name: Build and push Docker images
         uses: docker/build-push-action@v6
@@ -122,9 +122,9 @@ jobs:
           VERSION=${GITHUB_SHA::7}
           TAG="build-${VERSION}"
           mkdir -p dist
-          cp proxy-go-amd64/proxy-go-amd64 dist/proxy-go-linux-amd64
-          cp proxy-go-arm64/proxy-go-arm64 dist/proxy-go-linux-arm64
-          (cd dist && sha256sum proxy-go-linux-* > SHA256SUMS)
+          cp czl-proxy-amd64/czl-proxy-amd64 dist/czl-proxy-linux-amd64
+          cp czl-proxy-arm64/czl-proxy-arm64 dist/czl-proxy-linux-arm64
+          (cd dist && sha256sum czl-proxy-linux-* > SHA256SUMS)
           TITLE=$(git log -1 --format=%s)
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes "$TITLE" || gh release upload "$TAG" dist/* --clobber
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -144,8 +144,8 @@ jobs:
           fi
           BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
           asset() {
-            local f="dist/proxy-go-linux-$1"
-            jq -n --arg url "$BASE/proxy-go-linux-$1" --arg sha "$(sha256sum "$f" | cut -d' ' -f1)" --argjson size "$(stat -c %s "$f")" '{url: $url, sha256: $sha, size: $size}'
+            local f="dist/czl-proxy-linux-$1"
+            jq -n --arg url "$BASE/czl-proxy-linux-$1" --arg sha "$(sha256sum "$f" | cut -d' ' -f1)" --argjson size "$(stat -c %s "$f")" '{url: $url, sha256: $sha, size: $size}'
           }
           BODY=$(jq -n --arg version "$VERSION" --argjson build_time "$(date +%s)" --arg title "$(git log -1 --format=%s)" --argjson amd64 "$(asset amd64)" --argjson arm64 "$(asset arm64)" '{version: $version, build_time: $build_time, title: $title, assets: {amd64: $amd64, arm64: $arm64}}')
           curl -fsS -X POST "${CONTROL_URL%/}/node/releases" -H "Authorization: Bearer $CONTROL_API_TOKEN" -H "Content-Type: application/json" -d "$BODY"

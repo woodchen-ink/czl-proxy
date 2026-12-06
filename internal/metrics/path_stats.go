@@ -3,7 +3,7 @@ package metrics
 import (
 	"fmt"
 	"log"
-	"proxy-go/internal/models"
+	"czl-proxy/internal/models"
 	"sort"
 	"strings"
 	"time"

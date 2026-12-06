@@ -5,7 +5,7 @@
 //	go run ./cmd/qqavatar build  -out D:\qqavatar [-min 10000] [-max 4294967295]
 //	go run ./cmd/qqavatar lookup -out D:\qqavatar <md5 或 sha256 哈希>
 //
-// 产物 (表格式见 format.go) 用 scripts/qqavatar-upload.ps1 上传到 R2 桶 proxy-go-qqavatar
+// 产物 (表格式见 format.go) 用 scripts/qqavatar-upload.ps1 上传到 R2 桶 proxy-go-qqavatar (沿用旧名)
 package main
 
 import (

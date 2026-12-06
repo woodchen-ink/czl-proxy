@@ -7,7 +7,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { checkAuth } from "@/lib/api-client"
 
 // SIDEBAR_OPEN_KEY 侧栏展开偏好, 纯 UI 状态走 localStorage (登录态仍在 HttpOnly cookie)
-const SIDEBAR_OPEN_KEY = "proxy-go:admin:sidebar-open"
+const SIDEBAR_OPEN_KEY = "czl-proxy:admin:sidebar-open"
 
 // DashboardLayout 仪表盘外壳: 挂载时校验会话, 无效跳登录;
 // 侧栏 + 主区分区独立滚动, 外壳锁视口高度不出现 body 滚动
@@ -56,7 +56,7 @@ export default function DashboardLayout({
       <SidebarInset className="min-h-0 min-w-0 overflow-y-auto overscroll-contain">
         <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3 md:hidden">
           <SidebarTrigger aria-label="打开导航" />
-          <span className="text-sm font-semibold tracking-tight">Proxy Go 中控</span>
+          <span className="text-sm font-semibold tracking-tight">CZL Proxy 中控</span>
         </header>
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           {children}

@@ -1,7 +1,7 @@
 package service
 
 import (
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 	"sort"
 	"strings"
 )

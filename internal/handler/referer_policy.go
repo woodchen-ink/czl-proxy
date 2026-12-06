@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"proxy-go/internal/config"
-	"proxy-go/internal/security"
+	"czl-proxy/internal/config"
+	"czl-proxy/internal/security"
 )
 
 // BuildRefererPolicy 由 RefererBanConfig 构建本节点上的 Referer 策略 (默认规则 + 本节点生效的例外规则)

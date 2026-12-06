@@ -3,8 +3,8 @@ package metrics
 import (
 	"context"
 	"log"
-	"proxy-go/internal/models"
-	"proxy-go/pkg/sync"
+	"czl-proxy/internal/models"
+	"czl-proxy/pkg/sync"
 	gosync "sync"
 	"time"
 )

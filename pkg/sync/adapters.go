@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 )
 
 // ConfigAdapter 配置适配器

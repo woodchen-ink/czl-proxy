@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"proxy-go/internal/cache"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/cache"
+	"czl-proxy/internal/config"
 )
 
 func TestClearCacheByURLHonorsTypeAndIgnoresQuery(t *testing.T) {

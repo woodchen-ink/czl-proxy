@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log"
-	"proxy-go/internal/config"
-	"proxy-go/internal/utils"
+	"czl-proxy/internal/config"
+	"czl-proxy/internal/utils"
 	"sync"
 	"time"
 )

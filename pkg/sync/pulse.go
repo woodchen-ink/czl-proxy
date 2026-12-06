@@ -2,7 +2,7 @@ package sync
 
 import (
 	"log"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 	"sync/atomic"
 )
 

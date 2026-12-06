@@ -6,9 +6,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"proxy-go/internal/cache"
-	"proxy-go/internal/security"
-	"proxy-go/internal/utils"
+	"czl-proxy/internal/cache"
+	"czl-proxy/internal/security"
+	"czl-proxy/internal/utils"
 	"strings"
 	"time"
 )

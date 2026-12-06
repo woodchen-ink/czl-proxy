@@ -1,7 +1,7 @@
 {
-  "name": "proxy-go-sync-worker",
+  "name": "czl-proxy-worker",
   "version": "1.0.0",
-  "description": "Cloudflare Worker for syncing proxy-go data to D1",
+  "description": "Cloudflare Worker for syncing czl-proxy data to D1",
   "main": "src/index.ts",
   "scripts": {
     "dev": "wrangler dev",

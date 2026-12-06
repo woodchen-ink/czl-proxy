@@ -1,4 +1,4 @@
-module proxy-go
+module czl-proxy
 
 go 1.25.0
 

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 )
 
 // newAccountingCache 构造一个用于计数校验的缓存管理器 (临时目录, 默认配置)。

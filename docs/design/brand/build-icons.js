@@ -1,7 +1,7 @@
 /**
  * 从 mark.svg (完整标志) 与 glyph.svg (小尺寸符号) 生成全部图标
  *
- * 两个 SVG 拷贝自 czl-skill references/product-logo/marks|glyphs/proxy-go.svg, 是单一来源;
+ * 两个 SVG 拷贝自 czl-skill references/product-logo/marks|glyphs/czl-proxy.svg, 是单一来源;
  * 改造型先改 czl-skill 再拷贝过来, 不在本仓库改。
  *
  *   npm i --no-save @resvg/resvg-js@2.6.2   (或装在别处, 用 NODE_PATH 指过去; 仓库不留 node_modules)
@@ -69,7 +69,7 @@ import { useId } from "react"
 
 const MARK = "${mark.d}"
 
-// BrandLogo Proxy Go 完整标志 (云朵括弧 + 双向箭头), 透明底, 亮色渐变 / 暗色白色; 24px 以上各处都用它
+// BrandLogo CZL Proxy 完整标志 (云朵括弧 + 双向箭头), 透明底, 亮色渐变 / 暗色白色; 24px 以上各处都用它
 export function BrandLogo({ className }: { className?: string }) {
   const id = useId()
   return (

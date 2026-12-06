@@ -2,7 +2,7 @@ package metrics
 
 import (
 	"log"
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 )
 
 func Init(cfg *config.Config) error {

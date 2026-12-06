@@ -1,10 +1,10 @@
-# Proxy-Go
+# CZL Proxy
 
 高性能反向代理 (Go), 配一个跑在 Cloudflare 上的中控 (Worker + Durable Object + D1)。节点只负责代理, 管理后台、配置下发、全集群清缓存、统计汇总、DNS 故障切换都在中控完成, 全部在 Cloudflare 免费额度内运行。
 
 使用说明 / 部署帖: https://www.sunai.net/t/topic/165
 
-镜像: `ghcr.io/woodchen-ink/proxy-go:latest`
+镜像: `ghcr.io/woodchen-ink/czl-proxy:latest`
 
 ## 架构
 
@@ -41,7 +41,7 @@
 把下面这段整体复制给 Claude Code / Codex / Cursor 等编程 Agent (需要它能执行命令), 按提示补齐尖括号里的值即可:
 
 ```text
-帮我部署 proxy-go (https://github.com/woodchen-ink/proxy-go): 中控部署到我的 Cloudflare 账号, 节点用 Docker 部署。
+帮我部署 czl-proxy (https://github.com/woodchen-ink/czl-proxy): 中控部署到我的 Cloudflare 账号, 节点用 Docker 部署。
 
 我的信息:
 - 中控管理域名: <例如 proxy-admin.example.com, 域名需托管在 Cloudflare>
@@ -73,7 +73,7 @@
 **1. 中控**
 
 ```bash
-git clone https://github.com/woodchen-ink/proxy-go && cd proxy-go
+git clone https://github.com/woodchen-ink/czl-proxy && cd czl-proxy
 cd web && npm ci && npm run build && cd ..
 cd cloudflare-worker && npm ci
 npx wrangler login
@@ -97,7 +97,7 @@ npx wrangler deploy
 # docker-compose.yml
 services:
   proxy:
-    image: ghcr.io/woodchen-ink/proxy-go:latest
+    image: ghcr.io/woodchen-ink/czl-proxy:latest
     ports:
       - "3336:3336"
     volumes:
@@ -307,7 +307,7 @@ curl -X POST 'https://<中控管理域名>/api/cache/clear-url' \
 
 ### 功能作用
 
-用于统一路径管理与 CDN 调度: 一个域名后接多个源 (对象存储 / CDN / 站点静态文件), 通过 proxy-go 做路径级路由, 外层再套 Cloudflare 或 EdgeOne 等 CDN, 优化全球访问。
+用于统一路径管理与 CDN 调度: 一个域名后接多个源 (对象存储 / CDN / 站点静态文件), 通过 czl-proxy 做路径级路由, 外层再套 Cloudflare 或 EdgeOne 等 CDN, 优化全球访问。
 
 config里MAP的功能
 
@@ -315,13 +315,13 @@ config里MAP的功能
 
 根据config示例作示范
 
-访问https://proxy-go/path1/123.jpg, 实际是访问  https://path1.com/path/path/path/123.jpg
-访问https://proxy-go/path2/749.movie, 实际是访问https://path2.com/749.movie
+访问https://czl-proxy/path1/123.jpg, 实际是访问  https://path1.com/path/path/path/123.jpg
+访问https://czl-proxy/path2/749.movie, 实际是访问https://path2.com/749.movie
 
 ### mirror 固定路由
 比较适合接口类的CORS问题
 
-访问https://proxy-go/mirror/https://example.com/path/to/resource
+访问https://czl-proxy/mirror/https://example.com/path/to/resource
 
 会实际访问https://example.com/path/to/resource
 

@@ -200,7 +200,7 @@ export class RolloutService {
 		this.save(r);
 		try {
 			const server = await this.store.server(node.dokploy_server_id);
-			await redeploy(server, node.dokploy_app_type, node.dokploy_app_id, `proxy-go 中控滚动发布 #${r.id}`);
+			await redeploy(server, node.dokploy_app_type, node.dokploy_app_id, `czl-proxy 中控滚动发布 #${r.id}`);
 		} catch (e) {
 			return this.end(step, 'failed', e instanceof Error ? e.message : String(e));
 		}

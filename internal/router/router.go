@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"proxy-go/internal/config"
-	"proxy-go/internal/control"
-	"proxy-go/internal/handler"
+	"czl-proxy/internal/config"
+	"czl-proxy/internal/control"
+	"czl-proxy/internal/handler"
 	"strings"
 	"time"
 )

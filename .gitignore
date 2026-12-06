@@ -4,7 +4,9 @@
 *.dll
 *.so
 *.dylib
+czl-proxy
 proxy-go
+czl-proxy-*
 proxy-go-*
 
 # Test binary, built with `go test -c`

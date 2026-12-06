@@ -3,8 +3,8 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: "Proxy Go 控制台",
-  description: "Proxy Go 控制台",
+  title: "CZL Proxy 控制台",
+  description: "CZL Proxy 控制台",
 };
 
 export default function RootLayout({

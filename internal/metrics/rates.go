@@ -1,7 +1,7 @@
 package metrics
 
 import (
-	"proxy-go/internal/utils"
+	"czl-proxy/internal/utils"
 	"time"
 )
 

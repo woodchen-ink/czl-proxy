@@ -3,7 +3,7 @@ package handler
 import (
 	"testing"
 
-	"proxy-go/internal/config"
+	"czl-proxy/internal/config"
 )
 
 func TestBuildRefererPolicy(t *testing.T) {
