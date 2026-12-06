@@ -10,7 +10,7 @@ import { randomToken, signToken, verifyToken } from '../lib/crypto';
 import { fail, json } from '../lib/http';
 
 const SESSION_COOKIE = 'proxy_go_token';
-const STATE_COOKIE = 'proxy_go_oauth_state';
+const STATE_COOKIE = 'czl_proxy_oauth_state';
 const SESSION_TTL_SEC = 30 * 86400;
 const AUTHORIZE_URL = 'https://connect.czl.net/oauth2/authorize';
 const TOKEN_URL = 'https://connect.czl.net/api/oauth2/token';
