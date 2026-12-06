@@ -36,7 +36,7 @@ pub async fn clear_url(state: &AppState, req: Request) -> Response {
     if req.method() != Method::POST {
         return error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
     }
-    let Some(base) = state.hub_base.as_deref() else {
+    let Some(base) = state.hub.as_ref().map(|h| h.base.as_str()) else {
         return error(StatusCode::NOT_FOUND, "not found");
     };
     let host = request_host(req.headers(), req.uri());

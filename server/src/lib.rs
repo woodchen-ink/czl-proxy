@@ -3,6 +3,7 @@
 pub mod app;
 pub mod cache;
 pub mod config;
+pub mod control;
 pub mod d1;
 pub mod handler;
 pub mod heartbeat;
@@ -14,4 +15,5 @@ pub mod router;
 pub mod runtime;
 pub mod security;
 mod serde_util;
+pub mod upgrade;
 pub mod version;

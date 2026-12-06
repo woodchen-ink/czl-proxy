@@ -2,6 +2,7 @@
 
 use crate::cache::Caches;
 use crate::config::ConfigManager;
+use crate::control::{self, HubEnv};
 use crate::d1::{ConfigSync, D1Client, D1Env, RemoteConfig, migrations};
 use crate::heartbeat::{Heartbeat, RESET_SEEN_FILE};
 use crate::metrics::Metrics;
@@ -9,6 +10,7 @@ use crate::proxy::probe::Probe;
 use crate::proxy::{mirror, upstream};
 use crate::runtime::{Live, Snapshot};
 use crate::security::{BAN_FILE, BanManager, BanParams, cleanup_interval_minutes};
+use crate::upgrade::{self, Upgrader};
 use crate::{node_id, router};
 use anyhow::{Context, bail};
 use std::path::Path;
@@ -41,10 +43,13 @@ pub struct AppState {
     pub bans: BanManager,
     /// 代理与 mirror 的本地缓存
     pub caches: Caches,
-    /// 中控根地址 (清缓存转发用); 未配置中控时为空
-    pub hub_base: Option<String>,
+    /// 中控地址与令牌 (WS 通道 / 清缓存转发 / 下载新程序); 未配置中控时为空
+    pub hub: Option<HubEnv>,
     pub metrics: Arc<Metrics>,
     pub heartbeat: Heartbeat,
+    pub upgrader: Upgrader,
+    /// 置 true 请求停服后 exec `data/bin` 里的新程序 (自更新)
+    pub restart: tokio::sync::watch::Sender<bool>,
 }
 
 /// 启动阶段得到的身份与配置, 其余运行时字段由 [`assemble`] 补齐
@@ -66,6 +71,7 @@ pub async fn run() -> anyhow::Result<()> {
     state.metrics.start();
     state.heartbeat.restore(&state).await;
     Heartbeat::spawn(&state);
+    control::spawn(&state);
     state.caches.start();
     spawn_config_watcher(&state);
     spawn_ban_cleanup(&state);
@@ -86,12 +92,14 @@ pub async fn run() -> anyhow::Result<()> {
         })
         .await
     });
+    let mut restart_rx = state.restart.subscribe();
     tokio::select! {
         r = &mut server => {
             r.context("server task")?.context("serve")?;
             return Ok(());
         }
         () = shutdown_signal() => {}
+        _ = restart_rx.wait_for(|r| *r) => info!("自更新: 开始停服"),
     }
     stop_tx.send_replace(true);
     // 停止接新请求后: 保存缓存索引与等在途请求 (最多 DRAIN_TIMEOUT) 并行
@@ -108,12 +116,20 @@ pub async fn run() -> anyhow::Result<()> {
     let report = async {
         drain.await;
         let beat = state.heartbeat.beat(&state);
-        if tokio::time::timeout(FINAL_BEAT_TIMEOUT, beat).await.is_err() {
+        if tokio::time::timeout(FINAL_BEAT_TIMEOUT, beat)
+            .await
+            .is_err()
+        {
             warn!("停服前心跳未在时限内完成");
         }
     };
     tokio::join!(state.caches.save_all(), report);
     info!("服务已停止");
+    if *state.restart.borrow() {
+        // 只在失败时返回; 服务已停, 退出让容器重启策略拉起 (启动时会再转交一次新程序)
+        let err = upgrade::exec_data_binary();
+        bail!("exec 新程序失败: {err}");
+    }
     Ok(())
 }
 
@@ -129,27 +145,15 @@ fn assemble(core: Core) -> anyhow::Result<AppState> {
         mirror_client: mirror::build_client().context("build mirror client")?,
         bans: BanManager::load(BAN_FILE),
         caches,
-        hub_base: hub_base_from_env(),
+        hub: HubEnv::from_env(),
+        upgrader: Upgrader::default(),
+        restart: tokio::sync::watch::Sender::new(false),
         metrics: Metrics::new(),
         heartbeat: Heartbeat::new(RESET_SEEN_FILE),
         node_id: core.node_id,
         config: core.config,
         sync: core.sync,
     })
-}
-
-/// 中控地址: CONTROL_URL, 缺省用 D1_SYNC_URL (同一个 Worker); 没有令牌视为未接中控
-fn hub_base_from_env() -> Option<String> {
-    let env = |k: &str| {
-        std::env::var(k)
-            .ok()
-            .map(|v| v.trim().to_owned())
-            .filter(|v| !v.is_empty())
-    };
-    env("D1_SYNC_TOKEN")?;
-    env("CONTROL_URL")
-        .or_else(|| env("D1_SYNC_URL"))
-        .map(|v| v.trim_end_matches('/').to_owned())
 }
 
 /// 配置变更 → 重建派生状态并清空探测缓存

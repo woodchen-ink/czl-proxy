@@ -8,6 +8,7 @@ use axum::routing::get;
 use czl_proxy::app::AppState;
 use czl_proxy::cache::Caches;
 use czl_proxy::config::ConfigManager;
+use czl_proxy::control::HubEnv;
 use czl_proxy::heartbeat::Heartbeat;
 use czl_proxy::metrics::Metrics;
 use czl_proxy::proxy::probe::Probe;
@@ -71,6 +72,15 @@ fn upstream_b() -> Router {
 }
 
 async fn node(a: &str, b: &str, dir: &std::path::Path) -> (String, Arc<Metrics>) {
+    let state = build_state(a, b, dir, None);
+    let metrics = Arc::clone(&state.metrics);
+    (
+        spawn(czl_proxy::router::build(Arc::new(state))).await,
+        metrics,
+    )
+}
+
+fn build_state(a: &str, b: &str, dir: &std::path::Path, hub: Option<HubEnv>) -> AppState {
     let cfg = json!({
         "MAP": {
             "/p": {"DefaultTarget": a, "DefaultTargets": [a, b], "Enabled": true},
@@ -96,7 +106,7 @@ async fn node(a: &str, b: &str, dir: &std::path::Path) -> (String, Arc<Metrics>)
     caches.start();
     let metrics = Metrics::new();
     metrics.start();
-    let state = AppState {
+    AppState {
         node_id: "test-1".into(),
         live: Live::new(Snapshot::build(config.current(), "test-1")),
         config,
@@ -106,14 +116,12 @@ async fn node(a: &str, b: &str, dir: &std::path::Path) -> (String, Arc<Metrics>)
         mirror_client: mirror::build_client().unwrap(),
         bans: BanManager::load(dir.join("bans.json").to_str().unwrap()),
         caches,
-        hub_base: None,
-        metrics: Arc::clone(&metrics),
-        heartbeat: Heartbeat::new(dir.join("reset_seen")),
-    };
-    (
-        spawn(czl_proxy::router::build(Arc::new(state))).await,
+        hub,
+        upgrader: czl_proxy::upgrade::Upgrader::default(),
+        restart: tokio::sync::watch::Sender::new(false),
         metrics,
-    )
+        heartbeat: Heartbeat::new(dir.join("reset_seen")),
+    }
 }
 
 #[tokio::test]
@@ -272,4 +280,138 @@ async fn bans_after_threshold_via_forwarded_ip() {
     assert!(r.headers().contains_key(header::RETRY_AFTER));
     let v: serde_json::Value = r.json().await.unwrap();
     assert!(v["remaining_seconds"].as_i64().unwrap() > 0);
+}
+
+/// 本地起一个假中控, 走一遍 hello → welcome → cmd / ack → rpc → snapshot
+#[tokio::test]
+async fn control_channel_protocol() {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+
+    let dir = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let state = Arc::new(build_state(
+        "http://127.0.0.1:1",
+        "http://127.0.0.1:1",
+        dir.path(),
+        Some(HubEnv {
+            base,
+            token: "tok".into(),
+        }),
+    ));
+    let cursor_file = dir.path().join("control_cursor");
+    czl_proxy::control::spawn_with(
+        &state,
+        czl_proxy::control::Options {
+            cursor_file: cursor_file.clone(),
+            lookup_egress: false,
+        },
+    );
+
+    let (tcp, _) = listener.accept().await.unwrap();
+    let mut ws = tokio_tungstenite::accept_hdr_async(tcp, |req: &Request, resp: Response| {
+        assert_eq!(req.uri().path(), "/node/ws");
+        assert_eq!(req.headers()["authorization"], "Bearer tok");
+        assert_eq!(req.headers()["x-node-id"], "test-1");
+        Ok(resp)
+    })
+    .await
+    .unwrap();
+
+    // 收下一条 JSON 消息 (跳过保活)
+    async fn next_json<S>(ws: &mut S) -> serde_json::Value
+    where
+        S: futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>>
+            + Unpin,
+    {
+        loop {
+            let m = tokio::time::timeout(std::time::Duration::from_secs(5), ws.next())
+                .await
+                .expect("timeout")
+                .unwrap()
+                .unwrap();
+            if let Message::Text(t) = m
+                && t.as_str() != "ping"
+            {
+                return serde_json::from_str(t.as_str()).unwrap();
+            }
+        }
+    }
+    async fn next_of<S>(ws: &mut S, t: &str) -> serde_json::Value
+    where
+        S: futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>>
+            + Unpin,
+    {
+        loop {
+            let v = next_json(ws).await;
+            if v["t"] == t {
+                return v;
+            }
+        }
+    }
+
+    let hello = next_of(&mut ws, "hello").await;
+    assert_eq!(hello["node_id"], "test-1");
+    assert_eq!(hello["cursor"], 0);
+    let snap = next_of(&mut ws, "snapshot").await;
+    assert!(snap["data"]["cache"]["proxy"]["enabled"].is_boolean());
+    assert!(snap["data"]["path_stats"].is_array());
+    assert!(snap["data"]["latency_hist"]["bounds_us"].is_array());
+
+    // 游标为 0: 只快进不重放
+    let send = |v: serde_json::Value| Message::text(v.to_string());
+    ws.send(send(
+        json!({"t": "welcome", "latest_seq": 5, "server_time": 0}),
+    ))
+    .await
+    .unwrap();
+    ws.send(send(
+        json!({"t": "cmd", "seq": 5, "type": "pulse", "payload": {}}),
+    ))
+    .await
+    .unwrap();
+    let ack = next_of(&mut ws, "ack").await;
+    assert_eq!(
+        (ack["seq"].as_i64(), ack["message"].as_str()),
+        (Some(5), Some("already applied"))
+    );
+
+    ws.send(send(json!({"t": "cmd", "seq": 6, "type": "cache_enable", "payload": {"type": "proxy", "enabled": false}})))
+        .await
+        .unwrap();
+    let ack = next_of(&mut ws, "ack").await;
+    assert_eq!(
+        (ack["seq"].as_i64(), ack["ok"].as_bool()),
+        (Some(6), Some(true))
+    );
+    assert!(!state.caches.proxy.is_enabled());
+    assert_eq!(std::fs::read_to_string(&cursor_file).unwrap(), "6");
+
+    ws.send(send(json!({"t": "cmd", "seq": 7, "type": "cache_clear", "payload": {"type": "all", "scope": "prefix", "prefix": "/p"}})))
+        .await
+        .unwrap();
+    let ack = next_of(&mut ws, "ack").await;
+    assert_eq!(ack["result"]["cleared_items"], 0);
+
+    ws.send(send(
+        json!({"t": "rpc", "id": "r1", "method": "security_stats", "params": {}}),
+    ))
+    .await
+    .unwrap();
+    let res = next_of(&mut ws, "rpc_res").await;
+    assert_eq!(
+        (res["id"].as_str(), res["ok"].as_bool()),
+        (Some("r1"), Some(true))
+    );
+    assert_eq!(res["data"]["config"]["ErrorThreshold"], 3);
+
+    ws.send(send(
+        json!({"t": "rpc", "id": "r2", "method": "nope", "params": {}}),
+    ))
+    .await
+    .unwrap();
+    let res = next_of(&mut ws, "rpc_res").await;
+    assert_eq!(res["ok"], false);
 }
