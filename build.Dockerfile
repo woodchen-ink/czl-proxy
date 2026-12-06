@@ -19,7 +19,7 @@ ENV CZL_PROXY_VERSION=${CZL_PROXY_VERSION} \
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked -p czl-proxy && \
+    cargo build --release --locked -p czl-proxy --bin czl-proxy && \
     cp target/release/czl-proxy /czl-proxy && \
     /czl-proxy version
 

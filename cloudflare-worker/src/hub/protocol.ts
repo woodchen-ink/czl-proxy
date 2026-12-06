@@ -125,7 +125,7 @@ export interface RequestLog {
 	[key: string]: unknown;
 }
 
-// NodeSeriesPoint 节点整体的一个时间桶 (原始量), 与 Go metrics.NodeSeriesPoint 对齐
+// NodeSeriesPoint 节点整体的一个时间桶 (原始量), 与节点 metrics/node_series.rs 对齐
 export interface NodeSeriesPoint {
 	ts: number; // 桶起点 unix 秒
 	requests: number;
@@ -141,7 +141,7 @@ export interface NodeSeriesPoint {
 	speed: number[]; // <1 / 1-5 / 5-20 / 20-50 / >=50 MB/s 各档请求数
 }
 
-// RuntimeStats 进程级指标, 与 Go metrics.RuntimeStats 对齐; 累计类字段是 window_sec 窗口内的增量
+// RuntimeStats 进程级指标, 与节点 metrics/runtime_stats.rs 对齐; 累计类字段是 window_sec 窗口内的增量
 export interface RuntimeStats {
 	num_cpu: number;
 	window_sec: number; // 0 = 刚启动, 还没有可比的采样
@@ -154,7 +154,7 @@ export interface RuntimeStats {
 	sys_bytes: number;
 }
 
-// LatencyHist 近 window_sec 内 <256KB 响应的耗时直方图, 与 Go metrics.LatencyHist 对齐
+// LatencyHist 近 window_sec 内 <256KB 响应的耗时直方图, 与节点 metrics/latency_hist.rs 对齐
 export interface LatencyHist {
 	bounds_us: number[]; // 各档上界 (微秒), 计数比它多一个溢出档
 	window_sec: number;

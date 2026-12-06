@@ -1,7 +1,7 @@
 /**
  * 腾讯云 API 3.0 (TC3-HMAC-SHA256) 签名与调用
  *
- * EdgeOne 清缓存与 DNSPod 解析共用。签名算法与节点时代 Go 版 signTencentCloudV3 一致:
+ * EdgeOne 清缓存与 DNSPod 解析共用。签名算法与节点时代 (Go 版) signTencentCloudV3 一致:
  * POST / , 签名头只含 content-type 与 host。
  */
 

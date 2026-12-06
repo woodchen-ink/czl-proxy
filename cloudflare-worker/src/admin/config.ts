@@ -2,7 +2,7 @@
  * 路径配置的权威读写 (D1 config_maps / config_other)
  *
  * 中控是唯一写入方: 节点只读, 经心跳 (或中控下发的 pulse 指令) 热应用。
- * 存储形态与节点 Go 侧 pkg/sync/d1_converter.go 保持一致:
+ * 存储形态与节点 server/src/d1/columns.rs 保持一致:
  *   - DefaultTarget / Enabled / ExtensionMap / CacheConfig 有专属列
  *   - 其余字段 (EXTRA_KEYS) 序列化进 extra_config JSON 列, 零值不写
  *   - 非 MAP 的顶层字段逐 key 存 config_other (JSON); `__` 前缀是同步层内部状态

@@ -1,4 +1,4 @@
-# 把 cmd/qqavatar 生成的 QQ 头像对照表上传到 R2 (共 512 个文件, 每个约 67MB)
+# 把 qqavatar (server/src/bin/qqavatar.rs) 生成的 QQ 头像对照表上传到 R2 (共 512 个文件, 每个约 67MB)
 # 已传完的文件记在 <Dir>\.uploaded, 中断后重跑会跳过
 #
 #   pwsh scripts\qqavatar-upload.ps1 -Dir D:\qqavatar                    # 传到线上桶, 不限速

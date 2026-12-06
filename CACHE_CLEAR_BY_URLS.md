@@ -154,17 +154,19 @@
 
 ## 技术栈
 
-- **后端**：Go (GORM, sync.Map)
+- **节点**：Rust (Axum, DashMap)
+- **中控**：Cloudflare Worker + Durable Object (指令广播到全部节点)
 - **前端**：Next.js + shadcn/ui + Tailwind CSS
 - **组件**：Dialog, Textarea, Button, Toast
 
 ## 代码位置
 
-- 后端：
-  - [internal/cache/manager.go](internal/cache/manager.go#L823) - `ClearCacheByURLs()`
-  - [internal/service/cache_service.go](internal/service/cache_service.go#L110) - Service 层
-  - [internal/handler/cache_admin.go](internal/handler/cache_admin.go#L193) - API Handler
-  - [internal/router/admin_router.go](internal/router/admin_router.go#L37) - 路由注册
+- 中控：
+  - [cloudflare-worker/src/admin/router.ts](cloudflare-worker/src/admin/router.ts) - `POST /admin/api/cache/clear-by-urls`, 广播 `cache_clear{scope: urls}` 指令
+
+- 节点：
+  - [server/src/control/commands.rs](server/src/control/commands.rs) - 执行 `cache_clear` 指令
+  - [server/src/cache/manager.rs](server/src/cache/manager.rs) - `clear_by_urls()` / `clear_by_url()`
 
 - 前端：
   - [web/app/dashboard/config/components/CacheManagement.tsx](web/app/dashboard/config/components/CacheManagement.tsx#L273) - UI 组件

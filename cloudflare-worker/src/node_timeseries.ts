@@ -3,7 +3,7 @@ import { cachedJSON } from './lib/read_cache';
 /**
  * node_timeseries 表读写: 节点整体 (不分路径) 的小时桶
  *
- * 表由 Go 侧迁移 0008 建立; 节点每 5 分钟心跳上报近 6 小时窗口。
+ * 表由节点迁移 0008 建立; 节点每 5 分钟心跳上报近 6 小时窗口。
  * 写入沿用 path_timeseries 的 MAX 语义 (节点重启后内存桶清零, 不能把已存的历史值踩小),
  * 并带 WHERE 跳过值未变的行 (不计 D1 写入行数)。
  */

@@ -4,7 +4,7 @@ czl-proxy 的中控: 管理后台 (Next.js 静态导出, 来自 `../web/out`)、
 
 **部署前先构建前端** (`cd ../web && npm run build`), 否则静态资源目录为空。中控密钥用 `wrangler secret put` 设置: `CACHE_CLEAR_REMOTE_TOKEN` / `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` / `SESSION_SECRET` / `CRED_KEY` / `WECOM_WEBHOOK_URL`。自定义域名在 `wrangler.toml` 的 `routes` 里配置。
 
-**schema**: D1 的表由 Go 端 (`pkg/sync/migrations.go`) 持有并在节点启动时推送; 中控自己的状态 (节点 / 指令 / DNS) 在 DO 内置 SQLite, 由 `src/hub/schema.ts` 维护。
+**schema**: D1 的表由节点 (`server/src/d1/migrations/schema.rs`) 持有并在节点启动时推送; 中控自己的状态 (节点 / 指令 / DNS) 在 DO 内置 SQLite, 由 `src/hub/schema.ts` 维护。
 
 ## 🚀 一键部署（推荐，无需下载代码）
 
@@ -45,7 +45,7 @@ Workflow 会自动：
 - 把 API Token 注入 Worker secret
 - 部署 Worker 并打印访问 URL
 
-> Schema 不需要在这一步建表 — Go 服务首次启动时会通过通用 SQL endpoint 把所有表/索引推到 D1。workflow 仍会调用 `wrangler d1 migrations apply` 当作冗余兜底, 失败也不影响。
+> Schema 不需要在这一步建表 — 节点首次启动时会通过通用 SQL endpoint 把所有表/索引推到 D1。workflow 仍会调用 `wrangler d1 migrations apply` 当作冗余兜底, 失败也不影响。
 
 ### 5. 把结果填回 czl-proxy
 
@@ -82,8 +82,8 @@ wrangler secret put API_TOKEN
 # 4. 部署
 npm run deploy
 
-# Schema 不需要手动建表 — Go 启动时会通过通用 SQL endpoint 推送全部 schema
-# 应急 (D1 完全空 + Go 暂时不可用 时手动建库): npm run d1:remote 用 migrations/*.sql
+# Schema 不需要手动建表 — 节点启动时会通过通用 SQL endpoint 推送全部 schema
+# 应急 (D1 完全空 + 节点暂时不可用 时手动建库): npm run d1:remote 用 migrations/*.sql
 ```
 
 ---
@@ -103,7 +103,7 @@ npm run deploy
 | 延迟分布 | GET / POST | `/metrics/latency` |
 | 路径时间序列 | GET / POST / DELETE | `/metrics/path-timeseries` |
 | Referer 天序列 | GET / POST / DELETE | `/metrics/referer-daily` |
-| 通用 SQL batch | POST | `/admin/sql/batch` — schema 演进入口, Go 端调用 |
+| 通用 SQL batch | POST | `/admin/sql/batch` — schema 演进入口, 节点调用 |
 | 通用 SQL query | POST | `/admin/sql/query` — 读已应用的 migration id |
 
 > `/admin/sql/*` 能执行任意 SQL (含 DROP), 必须配 `API_TOKEN`; 任何对接方都不应该走这两个 endpoint 写业务数据, 业务写入走各自的批量 endpoint (有路径级缓存语义和参数校验)。
@@ -126,11 +126,11 @@ D1 数据库使用列式存储:
 | `config_maps` | 路径级配置 (target、扩展规则、缓存策略) |
 | `config_other` | 系统级配置 (compression、security、cache、mirror_cache) |
 | `status_codes` / `latency_distribution` | HTTP 状态码和延迟分桶 |
-| `app_migrations` | Go 端推 schema 的去重跟踪表 |
+| `app_migrations` | 节点推 schema 的去重跟踪表 |
 
-**Source of truth**: [`pkg/sync/migrations.go`](../pkg/sync/migrations.go) 中的 `migrations` 数组, 由 Go 启动时推到 D1。
+**Source of truth**: [`server/src/d1/migrations/schema.rs`](../server/src/d1/migrations/schema.rs) 中的 `MIGRATIONS`, 由节点启动时推到 D1。
 
-[`migrations/`](migrations/) 下的 `.sql` 文件是给 `wrangler d1 migrations apply` 准备的应急备份, 默认无需维护; 加新表只改 Go。
+[`migrations/`](migrations/) 下的 `.sql` 文件是给 `wrangler d1 migrations apply` 准备的应急备份, 默认无需维护; 加新表只改节点。
 
 ---
 

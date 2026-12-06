@@ -1,4 +1,4 @@
-# 只放行 Rust 源码与 CI / 本地产出的节点程序, 其余 (Go 源码 / 前端 / target / data) 不进构建上下文
+# 只放行 Rust 源码与 CI / 本地产出的节点程序, 其余 (前端 / 中控 / target / data) 不进构建上下文
 *
 !Cargo.toml
 !Cargo.lock

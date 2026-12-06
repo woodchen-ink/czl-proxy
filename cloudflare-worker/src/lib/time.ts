@@ -6,7 +6,7 @@
 export const TZ_NAME = 'Asia/Shanghai';
 export const TZ_OFFSET_SEC = 8 * 3600;
 
-// localDayNumber 自纪元起按东八区计的天序号 (与 Go 侧 localDay 一致)
+// localDayNumber 自纪元起按东八区计的天序号 (与节点 metrics/referer_daily.rs 的 local_day 一致)
 export function localDayNumber(unixSec: number): number {
 	return Math.floor((unixSec + TZ_OFFSET_SEC) / 86400);
 }

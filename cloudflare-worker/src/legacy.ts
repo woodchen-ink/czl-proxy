@@ -203,7 +203,7 @@ export async function handleLegacy(request: Request, env: Env): Promise<Response
 			// ============================================
 			// 通用 SQL 执行 endpoint
 			//
-			// 由 Go 端持有所有 schema / migration 定义, worker 只做 D1 的薄壳代理:
+			// 由节点持有所有 schema / migration 定义, worker 只做 D1 的薄壳代理:
 			//   POST /admin/sql/batch   { statements: [{sql, params?}] }  -> 事务批量执行 (D1 batch 是事务的)
 			//   POST /admin/sql/query   { sql, params? }                  -> 查询返回 rows
 			//

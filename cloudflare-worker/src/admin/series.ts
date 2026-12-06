@@ -2,7 +2,7 @@
  * 路径访问趋势 (小时桶) 的视图组装 (引用来源见 referers.ts)
  *
  * 数据来自 D1 (节点每 5 分钟 UPSERT, worker 侧跨节点求和), 按东八区切日;
- * 视图形状与节点时代 handler/timeseries.go / referer_daily.go 保持一致。
+ * 视图形状与节点时代 (Go 版) 的时间序列 / referer 天级视图 保持一致。
  */
 import * as db from '../db';
 import type { Env } from '../env';

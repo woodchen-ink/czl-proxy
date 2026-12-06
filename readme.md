@@ -1,6 +1,6 @@
 # CZL Proxy
 
-高性能反向代理 (Go), 配一个跑在 Cloudflare 上的中控 (Worker + Durable Object + D1)。节点只负责代理, 管理后台、配置下发、全集群清缓存、统计汇总、DNS 故障切换都在中控完成, 全部在 Cloudflare 免费额度内运行。
+高性能反向代理 (Rust), 配一个跑在 Cloudflare 上的中控 (Worker + Durable Object + D1)。节点只负责代理, 管理后台、配置下发、全集群清缓存、统计汇总、DNS 故障切换都在中控完成, 全部在 Cloudflare 免费额度内运行。
 
 使用说明 / 部署帖: https://www.sunai.net/t/topic/165
 
@@ -110,7 +110,7 @@ services:
     restart: always
 ```
 
-节点 ID 默认按出口 IP 生成并固化到 `data/node_id`, 也可以用 `NODE_ID` 指定。节点连中控默认走 `D1_SYNC_URL`, 需要分开时设 `CONTROL_URL`。
+节点 ID 默认按出口 IP 生成并固化到 `data/node_id`, 也可以用 `NODE_ID` 指定。节点程序已用 Rust 重写, 旧镜像 `ghcr.io/woodchen-ink/proxy-go` 停止更新, 换成 `czl-proxy` 镜像即可, `data` 卷原样沿用 (配置快照 / 节点 ID / 缓存索引两版互认)。节点连中控默认走 `D1_SYNC_URL`, 需要分开时设 `CONTROL_URL`。
 
 **3. 登录后台**: 打开 `https://<中控管理域名>/admin/`, 用 CZL Connect 登录。
 
