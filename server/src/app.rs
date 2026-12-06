@@ -1,5 +1,6 @@
 //! 启动装配: 节点身份 → D1 迁移 → 拉取配置 (失败退回快照只读) → 起 HTTP 服务
 
+use crate::cache::Caches;
 use crate::config::ConfigManager;
 use crate::d1::{ConfigSync, D1Client, D1Env, RemoteConfig, migrations};
 use crate::proxy::probe::Probe;
@@ -17,6 +18,8 @@ pub const CONFIG_SNAPSHOT: &str = "data/config.json";
 const LISTEN_ADDR: &str = "0.0.0.0:3336";
 const MIGRATION_TIMEOUT: Duration = Duration::from_secs(30);
 const CONFIG_FETCH_TIMEOUT: Duration = Duration::from_secs(30);
+/// 停服时等在途请求的上限 (容器停止宽限期一般 10s)
+const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// 进程级共享状态
 pub struct AppState {
@@ -32,6 +35,8 @@ pub struct AppState {
     pub mirror_client: reqwest::Client,
     pub probe: Probe,
     pub bans: BanManager,
+    /// 代理与 mirror 的本地缓存
+    pub caches: Caches,
     /// 中控根地址 (清缓存转发用); 未配置中控时为空
     pub hub_base: Option<String>,
 }
@@ -52,25 +57,52 @@ pub fn now_ms() -> i64 {
 
 pub async fn run() -> anyhow::Result<()> {
     let state = Arc::new(assemble(init().await?)?);
+    state.caches.start();
     spawn_config_watcher(&state);
     spawn_ban_cleanup(&state);
     let listener = tokio::net::TcpListener::bind(LISTEN_ADDR)
         .await
         .with_context(|| format!("listen on {LISTEN_ADDR}"))?;
     info!(addr = LISTEN_ADDR, "代理服务已启动");
-    axum::serve(
-        listener,
-        router::build(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .with_graceful_shutdown(shutdown_signal())
-    .await
-    .context("serve")?;
+
+    let (stop_tx, mut stop_rx) = tokio::sync::watch::channel(false);
+    let app = router::build(Arc::clone(&state));
+    let mut server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            let _ = stop_rx.wait_for(|s| *s).await;
+        })
+        .await
+    });
+    tokio::select! {
+        r = &mut server => {
+            r.context("server task")?.context("serve")?;
+            return Ok(());
+        }
+        () = shutdown_signal() => {}
+    }
+    stop_tx.send_replace(true);
+    // 停止接新请求后: 保存缓存索引与等在途请求 (最多 DRAIN_TIMEOUT) 并行
+    let drain = async {
+        if tokio::time::timeout(DRAIN_TIMEOUT, &mut server)
+            .await
+            .is_err()
+        {
+            warn!("在途请求未在时限内结束, 强制停止");
+            server.abort();
+        }
+    };
+    tokio::join!(state.caches.save_all(), drain);
     info!("服务已停止");
     Ok(())
 }
 
 fn assemble(core: Core) -> anyhow::Result<AppState> {
     let upstream = upstream::build_client().context("build upstream client")?;
+    let caches = Caches::open(&core.config.current()).context("open cache dirs")?;
     let snapshot = Snapshot::build(core.config.current(), &core.node_id);
     info!(paths = snapshot.routes.len(), "路由表已就绪");
     Ok(AppState {
@@ -79,6 +111,7 @@ fn assemble(core: Core) -> anyhow::Result<AppState> {
         upstream,
         mirror_client: mirror::build_client().context("build mirror client")?,
         bans: BanManager::load(BAN_FILE),
+        caches,
         hub_base: hub_base_from_env(),
         node_id: core.node_id,
         config: core.config,
@@ -109,6 +142,7 @@ fn spawn_config_watcher(state: &Arc<AppState>) {
             let cfg = rx.borrow_and_update().clone();
             let snapshot = Snapshot::build(cfg, &state.node_id);
             info!(paths = snapshot.routes.len(), "配置已更新, 路由表已重建");
+            state.caches.apply_config(&snapshot.config);
             state.live.set(snapshot);
             state.probe.clear();
         }

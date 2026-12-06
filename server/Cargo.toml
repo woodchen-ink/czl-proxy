@@ -13,14 +13,20 @@ workspace = true
 anyhow = "1.0.105"
 axum = "0.8.9"
 chrono = { version = "0.4.45", default-features = false, features = ["serde", "clock", "std"] }
+dashmap = "6.2.1"
 dotenvy = "0.15.7"
+futures-util = { version = "0.3.34", default-features = false }
+hex = "0.4.3"
 percent-encoding = "2.3.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "stream"] }
 rust-web-utils = { version = "0.1.2", default-features = false, features = ["iputil", "axum"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.156"
+sha2 = "0.11.3"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "fs", "time", "net", "sync"] }
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tower-http = { version = "0.7.1", default-features = false, features = ["fs"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
 url = "2.5.9"

@@ -1,7 +1,8 @@
 //! `/mirror/<url>`: 任意 URL 透传, 带 CORS; 出站防护见 [`crate::proxy::mirror`]
 
-use super::{ReqCtx, text_error};
+use super::{ReqCtx, cache_hit, raw_url, text_error};
 use crate::app::AppState;
+use crate::cache::{CacheKey, content_length, tee};
 use crate::proxy::headers::{
     CACHE_HIT, apply_cache_control, apply_svg_sandbox, copy_filtered, mirror_cache_config,
     path_cache_control,
@@ -54,6 +55,19 @@ async fn forward(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
         }
     };
     let (parts, body) = req.into_parts();
+    let cfg = state.live.get().config.clone();
+    let mirror_cfg = mirror_cache_config(&cfg);
+    let cache_control = path_cache_control(Some(mirror_cfg), &cfg.cache);
+    let cm = &state.caches.mirror;
+    let key = (parts.method == Method::GET && !mirror_cfg.is_no_cache())
+        .then(|| CacheKey::url_only(raw_url(&parts.uri)));
+    if let Some(key) = &key
+        && let Some(item) = cm.get(key, false)
+        && let Some(resp) = cache_hit::serve(cm, key, &item, &parts, &cache_control).await
+    {
+        return resp;
+    }
+
     let headers = upstream_headers(&parts.headers, &url);
     let mut up = state
         .mirror_client
@@ -74,14 +88,27 @@ async fn forward(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
         }
     };
 
-    let cfg = state.live.get().config.clone();
-    let cache_control = path_cache_control(Some(mirror_cache_config(&cfg)), &cfg.cache);
     let status = resp.status();
     let mut h = copy_filtered(resp.headers(), false);
     apply_svg_sandbox(&mut h);
     h.insert(CACHE_HIT, HeaderValue::from_static("0"));
     apply_cache_control(&mut h, &cache_control);
-    let mut out = Response::new(Body::from_stream(resp.bytes_stream()));
+    let body = match key.filter(|_| status == StatusCode::OK && cm.is_enabled()) {
+        Some(key) => {
+            let text = |n| {
+                resp.headers()
+                    .get(n)
+                    .and_then(|v: &HeaderValue| v.to_str().ok())
+                    .unwrap_or_default()
+                    .to_owned()
+            };
+            let (ct, ce) = (text(header::CONTENT_TYPE), text(header::CONTENT_ENCODING));
+            let len = content_length(resp.headers());
+            Body::from_stream(tee(cm.clone(), key, ct, ce, len, resp.bytes_stream()))
+        }
+        None => Body::from_stream(resp.bytes_stream()),
+    };
+    let mut out = Response::new(body);
     *out.status_mut() = status;
     *out.headers_mut() = h;
     out

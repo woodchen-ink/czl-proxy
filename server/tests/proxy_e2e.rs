@@ -6,6 +6,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use czl_proxy::app::AppState;
+use czl_proxy::cache::Caches;
 use czl_proxy::config::ConfigManager;
 use czl_proxy::proxy::probe::Probe;
 use czl_proxy::proxy::{mirror, upstream};
@@ -84,6 +85,13 @@ async fn node(a: &str, b: &str, dir: &std::path::Path) -> String {
     });
     let config = ConfigManager::from_value(dir.join("config.json"), cfg).unwrap();
     let up = upstream::build_client().unwrap();
+    let caches = Caches::open_in(
+        dir.join("cache").to_str().unwrap(),
+        dir.join("mirror_cache").to_str().unwrap(),
+        &config.current(),
+    )
+    .unwrap();
+    caches.start();
     let state = AppState {
         node_id: "test-1".into(),
         live: Live::new(Snapshot::build(config.current(), "test-1")),
@@ -93,6 +101,7 @@ async fn node(a: &str, b: &str, dir: &std::path::Path) -> String {
         upstream: up,
         mirror_client: mirror::build_client().unwrap(),
         bans: BanManager::load(dir.join("bans.json").to_str().unwrap()),
+        caches,
         hub_base: None,
     };
     spawn(czl_proxy::router::build(Arc::new(state))).await
@@ -127,6 +136,24 @@ async fn proxy_paths() {
     assert_eq!(r.headers()["czl-proxy-alttarget"], "0");
     assert_eq!(r.text().await.unwrap(), "hello");
 
+    // 第二次命中本地缓存, 支持 Range
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let r = c.get(format!("{n}/p/a.txt")).send().await.unwrap();
+    assert_eq!(r.headers()["czl-proxy-cache-hit"], "1");
+    assert_eq!(r.headers()[header::CACHE_CONTROL], "public, max-age=3600");
+    assert_eq!(r.text().await.unwrap(), "hello");
+    let r = c
+        .get(format!("{n}/p/a.txt"))
+        .header(header::RANGE, "bytes=1-2")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(r.text().await.unwrap(), "el");
+    // 带 query 是不同的 key
+    let r = c.get(format!("{n}/p/a.txt?v=2")).send().await.unwrap();
+    assert_eq!(r.headers()["czl-proxy-cache-hit"], "0");
+
     // 主源 404 回落到备源
     let r = c.get(format!("{n}/p/only-b.txt")).send().await.unwrap();
     assert_eq!(r.status(), 200);
@@ -156,8 +183,12 @@ async fn proxy_paths() {
     assert_eq!(v["headers"]["x-real-ip"], "127.0.0.1");
     assert_eq!(v["headers"]["referer"], format!("{a}/"));
 
-    // 路径级不缓存
+    // 路径级不缓存: 不读不写
     let r = c.get(format!("{n}/c/a.txt")).send().await.unwrap();
+    r.bytes().await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let r = c.get(format!("{n}/c/a.txt")).send().await.unwrap();
+    assert_eq!(r.headers()["czl-proxy-cache-hit"], "0");
     assert_eq!(
         r.headers()[header::CACHE_CONTROL],
         "no-store, no-cache, must-revalidate"

@@ -39,7 +39,7 @@ pub async fn clear_url(state: &AppState, req: Request) -> Response {
     let Some(base) = state.hub_base.as_deref() else {
         return error(StatusCode::NOT_FOUND, "not found");
     };
-    let host = request_host(&req);
+    let host = request_host(req.headers(), req.uri());
     let auth = req.headers().get(header::AUTHORIZATION).cloned();
     let Ok(raw) = to_bytes(req.into_body(), MAX_BODY).await else {
         return error(StatusCode::BAD_REQUEST, "invalid request body");

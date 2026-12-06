@@ -1,5 +1,6 @@
 //! 请求分发 (与 Go 版顺序一致): 清缓存转发 → 健康探测 → favicon → `/mirror/` → 路径代理
 
+mod cache_hit;
 mod cache_remote;
 mod favicon;
 mod mirror;
@@ -95,11 +96,17 @@ pub fn found(location: &str) -> Response {
 }
 
 /// 请求 Host (HTTP/2 取 :authority)
-pub fn request_host(req: &Request) -> String {
-    req.headers()
+pub fn request_host(headers: &axum::http::HeaderMap, uri: &axum::http::Uri) -> String {
+    headers
         .get(header::HOST)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned)
-        .or_else(|| req.uri().authority().map(|a| a.to_string()))
+        .or_else(|| uri.authority().map(|a| a.to_string()))
         .unwrap_or_default()
+}
+
+/// 缓存键用的原始 path + query (Go `r.URL.String()`)
+pub fn raw_url(uri: &axum::http::Uri) -> String {
+    uri.path_and_query()
+        .map_or_else(|| uri.path().to_owned(), |p| p.as_str().to_owned())
 }
