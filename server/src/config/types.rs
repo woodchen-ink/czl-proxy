@@ -2,7 +2,8 @@
 //!
 //! 反序列化按 Go `encoding/json` 的宽松语义: 缺字段取零值, `null` 当零值 (D1 往返常把空数组变成 null)。
 
-use serde::{Deserialize, Deserializer, Serialize};
+use crate::serde_util::nullable;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// `/mirror` 系统路径的 DefaultTarget 哨兵值 (非真实 URL); mirror 转发走 `/mirror/` 前缀路由,
@@ -18,15 +19,6 @@ pub const REFERER_MODE_WHITELIST: &str = "whitelist";
 pub const DEFAULT_CACHE_MAX_AGE: i64 = 30; // 分钟
 pub const DEFAULT_CACHE_CLEANUP_TICK: i64 = 5; // 分钟
 pub const DEFAULT_CACHE_MAX_SIZE_GB: i64 = 10;
-
-/// `null` 与缺失都取默认值
-fn nullable<'de, D, T>(d: D) -> Result<T, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Default + Deserialize<'de>,
-{
-    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
-}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]

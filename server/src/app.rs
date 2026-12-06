@@ -2,6 +2,10 @@
 
 use crate::config::ConfigManager;
 use crate::d1::{ConfigSync, D1Client, D1Env, RemoteConfig, migrations};
+use crate::proxy::probe::Probe;
+use crate::proxy::{mirror, upstream};
+use crate::runtime::{Live, Snapshot};
+use crate::security::{BAN_FILE, BanManager, BanParams, cleanup_interval_minutes};
 use crate::{node_id, router};
 use anyhow::{Context, bail};
 use std::path::Path;
@@ -20,6 +24,23 @@ pub struct AppState {
     pub config: ConfigManager,
     /// 未接 D1 (单机部署) 时为空
     pub sync: Option<ConfigSync>,
+    /// 由配置派生的路由表等, 配置变更时重建
+    pub live: Live,
+    /// 回源客户端 (连接池)
+    pub upstream: reqwest::Client,
+    /// 出站受限客户端 (mirror / 远程 favicon)
+    pub mirror_client: reqwest::Client,
+    pub probe: Probe,
+    pub bans: BanManager,
+    /// 中控根地址 (清缓存转发用); 未配置中控时为空
+    pub hub_base: Option<String>,
+}
+
+/// 启动阶段得到的身份与配置, 其余运行时字段由 [`assemble`] 补齐
+struct Core {
+    node_id: String,
+    config: ConfigManager,
+    sync: Option<ConfigSync>,
 }
 
 pub fn now_ms() -> i64 {
@@ -30,7 +51,9 @@ pub fn now_ms() -> i64 {
 }
 
 pub async fn run() -> anyhow::Result<()> {
-    let state = Arc::new(init().await?);
+    let state = Arc::new(assemble(init().await?)?);
+    spawn_config_watcher(&state);
+    spawn_ban_cleanup(&state);
     let listener = tokio::net::TcpListener::bind(LISTEN_ADDR)
         .await
         .with_context(|| format!("listen on {LISTEN_ADDR}"))?;
@@ -46,14 +69,76 @@ pub async fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn init() -> anyhow::Result<AppState> {
+fn assemble(core: Core) -> anyhow::Result<AppState> {
+    let upstream = upstream::build_client().context("build upstream client")?;
+    let snapshot = Snapshot::build(core.config.current(), &core.node_id);
+    info!(paths = snapshot.routes.len(), "路由表已就绪");
+    Ok(AppState {
+        live: Live::new(snapshot),
+        probe: Probe::new(upstream.clone()),
+        upstream,
+        mirror_client: mirror::build_client().context("build mirror client")?,
+        bans: BanManager::load(BAN_FILE),
+        hub_base: hub_base_from_env(),
+        node_id: core.node_id,
+        config: core.config,
+        sync: core.sync,
+    })
+}
+
+/// 中控地址: CONTROL_URL, 缺省用 D1_SYNC_URL (同一个 Worker); 没有令牌视为未接中控
+fn hub_base_from_env() -> Option<String> {
+    let env = |k: &str| {
+        std::env::var(k)
+            .ok()
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+    };
+    env("D1_SYNC_TOKEN")?;
+    env("CONTROL_URL")
+        .or_else(|| env("D1_SYNC_URL"))
+        .map(|v| v.trim_end_matches('/').to_owned())
+}
+
+/// 配置变更 → 重建派生状态并清空探测缓存
+fn spawn_config_watcher(state: &Arc<AppState>) {
+    let state = Arc::clone(state);
+    let mut rx = state.config.subscribe();
+    tokio::spawn(async move {
+        while rx.changed().await.is_ok() {
+            let cfg = rx.borrow_and_update().clone();
+            let snapshot = Snapshot::build(cfg, &state.node_id);
+            info!(paths = snapshot.routes.len(), "配置已更新, 路由表已重建");
+            state.live.set(snapshot);
+            state.probe.clear();
+        }
+    });
+}
+
+/// 定期清理 404 计数与过期封禁, 间隔随配置
+fn spawn_ban_cleanup(state: &Arc<AppState>) {
+    let state = Arc::clone(state);
+    tokio::spawn(async move {
+        loop {
+            let cfg = state.live.get().config.clone();
+            let minutes = cleanup_interval_minutes(&cfg.security.ip_ban);
+            tokio::time::sleep(Duration::from_secs(minutes * 60)).await;
+            let cfg = state.live.get().config.clone();
+            state
+                .bans
+                .cleanup(BanParams::from_config(&cfg.security.ip_ban));
+        }
+    });
+}
+
+async fn init() -> anyhow::Result<Core> {
     let d1 = D1Env::from_env();
     let node_id = node_id::resolve(d1.is_some()).await;
 
     let Some(env) = d1 else {
         info!("未配置 D1_SYNC_URL / D1_SYNC_TOKEN, 以本地配置运行");
         let config = ConfigManager::from_file(CONFIG_SNAPSHOT)?;
-        return Ok(AppState {
+        return Ok(Core {
             node_id,
             config,
             sync: None,
@@ -63,7 +148,7 @@ async fn init() -> anyhow::Result<AppState> {
     let sync = ConfigSync::new(D1Client::new(&env.url, &env.token)?);
     run_migrations(sync.client()).await;
     let config = load_config(&sync).await?;
-    Ok(AppState {
+    Ok(Core {
         node_id,
         config,
         sync: Some(sync),
