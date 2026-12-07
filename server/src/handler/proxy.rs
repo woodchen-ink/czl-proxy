@@ -1,6 +1,6 @@
 //! 路径代理: 匹配 → Referer 分流 / 拦截 → 缓存 → 扩展名规则与 302 → 多源回落 → 流式响应 (边下发边落盘)
 
-use super::{ReqCtx, cache_hit, found, not_found, raw_url, request_host, text_error};
+use super::{ReqCtx, cache_hit, found, missing_page, not_found, raw_url, request_host, text_error};
 use crate::app::AppState;
 use crate::cache::{CacheKey, CacheManager, content_length, tee};
 use crate::metrics::{Outcome, RefererAction, RequestMeter};
@@ -144,6 +144,19 @@ pub async fn serve(state: &AppState, ctx: &ReqCtx, req: Request) -> Response {
     let status = up.response.status();
     if parts.method == Method::GET && status == StatusCode::NOT_FOUND {
         self_heal(cm, &url);
+    }
+    // 只替换读请求: 写接口的 404 内容是给调用方看的
+    if cfg.not_found_page
+        && status == StatusCode::NOT_FOUND
+        && matches!(parts.method, Method::GET | Method::HEAD)
+    {
+        let resp = missing_page::serve(
+            &parts.headers,
+            up.response.headers(),
+            &snap.config.not_found_html,
+            no_cache,
+        );
+        return meter.wrap(prefix, resp, Outcome::origin());
     }
     let store = key.filter(|_| status == StatusCode::OK && cm.is_enabled());
     let resp = into_response(

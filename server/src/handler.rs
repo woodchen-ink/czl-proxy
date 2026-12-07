@@ -4,6 +4,7 @@ mod cache_hit;
 mod cache_remote;
 mod favicon;
 mod mirror;
+mod missing_page;
 mod proxy;
 
 use crate::app::AppState;

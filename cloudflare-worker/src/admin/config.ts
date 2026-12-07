@@ -12,9 +12,11 @@ import * as db from '../db';
 import { hubStub, type Env } from '../env';
 import { HttpError } from '../lib/http';
 
-const EXTRA_KEYS = ['DefaultTargets', 'RedirectMode', 'CFImageOpt', 'RefererBan', 'RefererRedirect'] as const;
+const EXTRA_KEYS = ['DefaultTargets', 'RedirectMode', 'CFImageOpt', 'RefererBan', 'RefererRedirect', 'NotFoundPage'] as const;
 const VERSION_KEY = '__config_version';
 const MIRROR_MARKER = 'mirror';
+// 随配置下发到每个节点并常驻内存, 限一下体积
+const NOT_FOUND_HTML_MAX_BYTES = 64 * 1024;
 
 export type PathConfig = Record<string, unknown> & { DefaultTarget?: string; Enabled?: boolean };
 
@@ -41,6 +43,7 @@ const PATH_DEFAULTS: PathConfig = {
 	RefererBan: null,
 	RefererRedirect: null,
 	CFImageOpt: false,
+	NotFoundPage: false,
 };
 
 function parseJSON<T>(s: string | null | undefined, fallback: T): T {
@@ -78,6 +81,7 @@ export async function readConfig(env: Env): Promise<{ config: ProxyConfig; versi
 		Cache: {},
 		MirrorCache: {},
 		FaviconURL: '',
+		NotFoundHTML: '',
 		CDN: { Providers: [] },
 	};
 	let version = 0;
@@ -108,6 +112,9 @@ export function validateConfig(cfg: ProxyConfig): void {
 		if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new HttpError(400, `路径 ${path} 的默认目标URL必须以 http/https 开头: ${target}`);
 		if (!u.host) throw new HttpError(400, `路径 ${path} 的默认目标URL缺少主机名: ${target}`);
 	}
+	const html = cfg.NotFoundHTML ?? '';
+	if (typeof html !== 'string') throw new HttpError(400, 'NotFoundHTML 必须是字符串');
+	if (new TextEncoder().encode(html).length > NOT_FOUND_HTML_MAX_BYTES) throw new HttpError(400, '404 页面内容不能超过 64KB');
 	validateProviders(cfg.CDN?.Providers ?? []);
 }
 

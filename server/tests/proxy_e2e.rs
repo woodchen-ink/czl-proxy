@@ -62,6 +62,19 @@ fn upstream_a() -> Router {
                 axum::Json(json!({"uri": uri.to_string(), "headers": h}))
             }),
         )
+        .route(
+            "/gone.webp",
+            get(|| async {
+                (
+                    StatusCode::NOT_FOUND,
+                    [
+                        ("opc-request-id", "x"),
+                        ("access-control-allow-origin", "*"),
+                    ],
+                    r#"{"code":"ObjectNotFound","message":"bucket-secret"}"#,
+                )
+            }),
+        )
         .fallback(|| async { StatusCode::NOT_FOUND })
 }
 
@@ -86,6 +99,7 @@ fn build_state(a: &str, b: &str, dir: &std::path::Path, hub: Option<HubEnv>) -> 
             "/p": {"DefaultTarget": a, "DefaultTargets": [a, b], "Enabled": true},
             "/r": {"DefaultTarget": a, "RedirectMode": true, "Enabled": true},
             "/c": {"DefaultTarget": a, "Enabled": true, "CacheConfig": {"max_age": 0}},
+            "/n": {"DefaultTarget": a, "Enabled": true, "NotFoundPage": true},
             "/g": {
                 "DefaultTarget": a, "Enabled": true,
                 "RefererBan": {"Enabled": true, "Hosts": ["bad.com"]},
@@ -258,6 +272,47 @@ async fn proxy_paths() {
     assert_eq!((g.counters.status_3xx, g.counters.status_4xx), (1, 1));
     assert!(live.path_stats.iter().all(|s| s.path != "/nope"));
     assert!(live.recent_requests.iter().any(|r| r.path == "/r/x y.txt"));
+}
+
+#[tokio::test]
+async fn missing_page_replaces_origin_404() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = spawn(upstream_a()).await;
+    let (n, _) = node(&a, &a, dir.path()).await;
+    let c = reqwest::Client::new();
+    let get = |path: &str, accept: &str| {
+        c.get(format!("{n}{path}"))
+            .header(header::ACCEPT, accept)
+            .send()
+    };
+
+    // 浏览器直接打开: 页面; 状态码仍是 404, 源站内容与响应头不外露
+    let r = get("/n/gone.webp", "text/html,*/*").await.unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        r.headers()[header::CONTENT_TYPE],
+        "text/html; charset=utf-8"
+    );
+    assert_eq!(r.headers()[header::CACHE_CONTROL], "public, max-age=60");
+    assert_eq!(r.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+    assert!(r.headers().get("opc-request-id").is_none());
+    let body = r.text().await.unwrap();
+    assert!(body.contains("<h1>404</h1>") && !body.contains("bucket-secret"));
+
+    // 图片标签等: 一行纯文本
+    let r = get("/n/gone.webp", "image/webp,*/*").await.unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND);
+    assert_eq!(r.headers()[header::CACHE_CONTROL], "private, max-age=60");
+    assert_eq!(
+        r.text().await.unwrap(),
+        "404 Not Found
+"
+    );
+
+    // 未开启的路径原样透传
+    let r = get("/p/gone.webp", "text/html").await.unwrap();
+    assert_eq!(r.status(), StatusCode::NOT_FOUND);
+    assert!(r.text().await.unwrap().contains("bucket-secret"));
 }
 
 #[tokio::test]

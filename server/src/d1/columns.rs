@@ -16,6 +16,7 @@ const EXTRA_CONFIG_KEYS: &[&str] = &[
     "CFImageOpt",
     "RefererBan",
     "RefererRedirect",
+    "NotFoundPage",
 ];
 
 fn nullable_string<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {

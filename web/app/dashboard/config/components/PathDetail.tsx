@@ -16,6 +16,8 @@ export interface PathDetailActions {
   onDelete: () => void
   onToggleEnabled: (enabled: boolean) => void
   onToggleCFImageOpt: (enabled: boolean) => void
+  onToggleNotFoundPage: (enabled: boolean) => void
+  onEditNotFoundPage: () => void
   onConfigureCache: () => void
   onClearCache: () => void
   onClearCDN: () => void
@@ -127,6 +129,25 @@ export default function PathDetail(props: PathDetailProps) {
             <Switch checked={!!mapping.CFImageOpt} onCheckedChange={props.onToggleCFImageOpt} />
           </div>
         </Section>
+
+        {!isSystemPath && (
+          <Section>
+            <div className="flex items-center justify-between gap-6">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-semibold">自定义 404 页面</span>
+                <HelpTip>
+                  源站返回 404 时不再透传源站内容: 浏览器直接打开显示 404 页面, 图片、脚本等请求返回一行纯文本, 状态码仍是 404。接口类路径如需读取源站的错误内容, 保持关闭。
+                </HelpTip>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="sm" onClick={props.onEditNotFoundPage} disabled={saving}>
+                  页面内容
+                </Button>
+                <Switch checked={!!mapping.NotFoundPage} onCheckedChange={props.onToggleNotFoundPage} />
+              </div>
+            </div>
+          </Section>
+        )}
 
         <Section
           title="缓存"

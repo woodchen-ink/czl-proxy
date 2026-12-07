@@ -260,7 +260,7 @@ dependencies = [
 
 [[package]]
 name = "czl-proxy"
-version = "2026.12.0"
+version = "2026.12.1"
 dependencies = [
  "anyhow",
  "axum",

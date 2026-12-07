@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import PathCacheConfigDialog from "./components/PathCacheConfigDialog"
+import NotFoundPageDialog from "./components/NotFoundPageDialog"
 import SecurityConfigPanel from "./components/SecurityConfigPanel"
 import ExtensionRuleDialog from "./components/ExtensionRuleDialog"
 import CacheManagement from "./components/CacheManagement"
@@ -55,6 +56,8 @@ export default function ConfigPage() {
 
   // 缓存配置对话框
   const [cacheDialogOpen, setCacheDialogOpen] = useState(false)
+
+  const [notFoundDialogOpen, setNotFoundDialogOpen] = useState(false)
 
   // 新增 / 编辑路径共用一份表单状态; null 表示展示详情
   const [pathForm, setPathForm] = useState<{ mode: "add" | "edit"; value: PathFormValue } | null>(null)
@@ -290,6 +293,12 @@ export default function ConfigPage() {
     }
 
     updateConfig(newConfig)
+  }
+
+  const handleToggleNotFoundPage = (path: string, enabled: boolean) => {
+    if (!config) return
+    const map = { ...config.MAP, [path]: { ...toMapping(config.MAP[path]), NotFoundPage: enabled } }
+    updateConfig({ ...config, MAP: map })
   }
 
   // handlePathRefererBanUpdate 整段替换路径级 RefererBan; 与全局规则叠加 (任一命中即拒)
@@ -759,6 +768,8 @@ export default function ConfigPage() {
                   onDelete={handleDeletePath}
                   onToggleEnabled={(v) => handleToggleEnabled(selectedPath, v)}
                   onToggleCFImageOpt={(v) => handleToggleCFImageOpt(selectedPath, v)}
+                  onToggleNotFoundPage={(v) => handleToggleNotFoundPage(selectedPath, v)}
+                  onEditNotFoundPage={() => setNotFoundDialogOpen(true)}
                   onConfigureCache={() => setCacheDialogOpen(true)}
                   onClearCache={() => handleClearPathCache(selectedPath)}
                   onClearCDN={() => handleClearPathCDNCache(selectedPath)}
@@ -805,6 +816,15 @@ export default function ConfigPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <NotFoundPageDialog
+        open={notFoundDialogOpen}
+        onOpenChange={setNotFoundDialogOpen}
+        html={config?.NotFoundHTML ?? ""}
+        onApply={(html) => {
+          if (config && html !== (config.NotFoundHTML ?? "")) updateConfig({ ...config, NotFoundHTML: html })
+        }}
+      />
 
       {/* 缓存配置对话框 */}
       {selectedPath && selectedMappingObj && (

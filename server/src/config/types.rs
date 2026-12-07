@@ -38,6 +38,13 @@ pub struct Config {
     pub favicon_url: String,
     #[serde(rename = "CDN", deserialize_with = "nullable")]
     pub cdn: CdnConfig,
+    /// 自定义 404 页面 HTML, 开了 `NotFoundPage` 的路径共用; 空用内置页
+    #[serde(
+        rename = "NotFoundHTML",
+        deserialize_with = "nullable",
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub not_found_html: String,
 }
 
 /// 外部 CDN 缓存清理配置; 可配多个 provider, 同时只启用一个 (清理由中控执行, 节点只透传保存)
@@ -94,6 +101,9 @@ pub struct PathConfig {
     /// 图片按格式 + 浏览器分桶缓存; 源站不做格式协商时保持关闭, 命中率高得多
     #[serde(rename = "CFImageOpt", deserialize_with = "nullable")]
     pub cf_image_opt: bool,
+    /// 源站 404 换成节点的 404 响应; 默认关 (接口类路径的调用方要读源站内容)
+    #[serde(rename = "NotFoundPage", deserialize_with = "nullable")]
+    pub not_found_page: bool,
     /// 由 `extension_map` 预处理出的规则, 不序列化
     #[serde(skip)]
     pub ext_rules: Vec<ExtensionRule>,

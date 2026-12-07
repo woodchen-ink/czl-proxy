@@ -28,6 +28,7 @@ export interface PathMapping {
   Enabled?: boolean
   CacheConfig?: CacheConfig
   CFImageOpt?: boolean
+  NotFoundPage?: boolean // 源站 404 换成节点的 404 页面
   RefererBan?: RefererBanConfig
   RefererRedirect?: RefererRedirectConfig
 }
@@ -63,6 +64,7 @@ export interface Config {
     Brotli: CompressionConfig
   }
   Security: SecurityConfig
+  NotFoundHTML?: string // 自定义 404 页面, 空用内置页
 }
 
 // toMapping 旧格式的字符串映射等价于只有回源地址、默认启用的对象
