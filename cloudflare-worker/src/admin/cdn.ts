@@ -49,8 +49,10 @@ export async function purge(provider: CDNProvider, req: PurgeRequest): Promise<P
 	const base = { provider_id: provider.ID, provider: provider.Type };
 
 	if (provider.Type === 'cloudflare') {
+		// Cloudflare 的前缀写法是 host/path, 带协议头会被拒 (EdgeOne 相反, 要带)
+		const list = type === 'prefixes' ? targets.map((t) => t.replace(/^https?:\/\//i, '')) : targets;
 		const body: Record<string, unknown> =
-			type === 'all' ? { purge_everything: true } : { [type === 'urls' ? 'files' : type]: targets };
+			type === 'all' ? { purge_everything: true } : { [type === 'urls' ? 'files' : type]: list };
 		const resp = await fetch(`https://api.cloudflare.com/client/v4/zones/${provider.Credentials.zoneId}/purge_cache`, {
 			method: 'POST',
 			headers: { Authorization: `Bearer ${provider.Credentials.apiToken}`, 'Content-Type': 'application/json' },

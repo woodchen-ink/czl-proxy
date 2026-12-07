@@ -445,14 +445,10 @@ export default function ConfigPage() {
     }
   }
 
-  // handleClearPathCDNCache 通过 CDN 厂商一键清理当前路径前缀的远端缓存
-  // 走 /admin/api/cdn/purge?type=prefixes, 自动用当前 origin 拼成完整 URL
+  // handleClearPathCDNCache 通过 CDN 厂商清理当前路径前缀的远端缓存; 访问域名由中控补全
   const handleClearPathCDNCache = async (path: string) => {
     try {
-      const origin = typeof window !== "undefined" ? window.location.origin : ""
-      const target = origin
-        ? origin.replace(/\/+$/, "") + (path.endsWith("/") ? path : path + "/")
-        : (path.endsWith("/") ? path : path + "/")
+      const target = path.endsWith("/") ? path : path + "/"
 
       const response = await fetchApi("/admin/api/cdn/purge", {
         method: "POST",
@@ -471,7 +467,7 @@ export default function ConfigPage() {
 
       toast({
         title: "CDN 已清理",
-        description: data.result.job_id ? `任务 ID: ${data.result.job_id}` : `目标: ${target}`,
+        description: `目标: ${data.result.targets.join(", ")}`,
       })
     } catch (error) {
       toast({

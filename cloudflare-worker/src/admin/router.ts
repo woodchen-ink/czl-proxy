@@ -11,7 +11,8 @@ import { hubStub, type Env } from '../env';
 import { fail, HttpError, json, readJSON } from '../lib/http';
 import type { CacheStats } from '../hub/protocol';
 import { currentUser, handleAuthRoutes, isSameOrigin } from './auth';
-import { activeProvider, purge, type PurgeRequest } from './cdn';
+import { activeProvider, type PurgeRequest } from './cdn';
+import { purgeByHost, resolveTargets } from './purge_targets';
 import { readConfig, readConfigVersion, saveAndBroadcast, validateProviders, type CDNProvider } from './config';
 import { registerReleaseRoutes } from './release';
 import { buildTimeseries } from './series';
@@ -278,7 +279,7 @@ route('POST', '/admin/api/cdn/purge', async ({ env, request }) => {
 	const req = await readJSON<PurgeRequest>(request);
 	const provider = activeProvider((await readConfig(env)).config.CDN.Providers);
 	if (!provider) return json({ error: 'no enabled CDN provider' }, 424);
-	const result = await purge(provider, req);
+	const result = await purgeByHost(provider, await resolveTargets(env, req));
 	return result.success ? json({ result }) : json({ error: result.message ?? 'purge failed', result }, 502);
 });
 

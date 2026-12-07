@@ -49,6 +49,7 @@ interface PurgeResult {
   job_id?: string
   message?: string
   raw?: unknown
+  targets?: string[] // 实际清理成功的目标 (站内路径已按访问域名补全)
 }
 
 interface PurgeResponse {
@@ -78,29 +79,6 @@ function splitTargets(text: string): string[] {
     .split(/[\n,]/)
     .map((t) => t.trim())
     .filter((t) => t.length > 0)
-}
-
-// 当前页面 origin / host, SSR 阶段返回空字符串, 实际使用全部在客户端
-function currentHost(): string {
-  if (typeof window === "undefined") return ""
-  return window.location.hostname
-}
-
-function currentOrigin(): string {
-  if (typeof window === "undefined") return ""
-  return window.location.origin
-}
-
-// 对纯路径 (以 / 开头) 补全为带当前 origin 的完整 URL, 完整 URL 原样保留
-function normalizePrefix(raw: string): string {
-  const t = raw.trim()
-  if (!t) return ""
-  if (t.startsWith("/")) {
-    const origin = currentOrigin()
-    if (!origin) return t
-    return origin.replace(/\/+$/, "") + t
-  }
-  return t
 }
 
 // CDNCacheManagement 负责 provider 列表展示 + 启停 + 编辑入口 + 快捷 purge
@@ -266,7 +244,7 @@ export default function CDNCacheManagement() {
       setLastResult(result)
       setResultDialogOpen(true)
       if (result.success) {
-        toast({ title: "清理成功", description: result.job_id ? `任务 ID: ${result.job_id}` : "缓存已清理" })
+        toast({ title: "清理成功", description: result.targets?.length ? `目标: ${result.targets.join(", ")}` : "缓存已清理" })
       } else {
         toast({ title: "清理失败", description: result.message || "未知错误", variant: "destructive" })
       }
@@ -281,36 +259,15 @@ export default function CDNCacheManagement() {
     }
   }
 
+  // 站内路径与留空的主机由中控按访问域名补全, 这里不用当前页面的域名 (后台域名不是访问域名)
   const purgeListType = async (type: Exclude<PurgeType, "all">, text: string) => {
     let targets = splitTargets(text)
-    // 主机 / 前缀 留空时自动补当前站点
-    if (targets.length === 0 && (type === "hosts" || type === "prefixes")) {
-      const host = currentHost()
-      if (type === "hosts" && host) targets = [host]
-      if (type === "prefixes") {
-        const origin = currentOrigin()
-        if (origin) targets = [origin + "/"]
-      }
-    }
-    if (targets.length === 0) {
+    if (targets.length === 0 && type === "prefixes") targets = ["/"]
+    if (targets.length === 0 && type !== "hosts") {
       toast({ title: "错误", description: "请至少输入一个目标", variant: "destructive" })
       return
     }
-    // 前缀: 把以 / 开头的相对路径补成带当前 origin 的完整 URL
-    if (type === "prefixes") {
-      targets = targets.map(normalizePrefix).filter((t) => t.length > 0)
-    }
     await runPurge(type, targets)
-  }
-
-  // purgeCurrentHost 一键清理当前页面 host 的全部缓存
-  const purgeCurrentHost = async () => {
-    const host = currentHost()
-    if (!host) {
-      toast({ title: "错误", description: "无法识别当前 host", variant: "destructive" })
-      return
-    }
-    await runPurge("hosts", [host])
   }
 
   if (loading) {
@@ -386,11 +343,11 @@ export default function CDNCacheManagement() {
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
-                onClick={purgeCurrentHost}
+                onClick={() => runPurge("hosts")}
                 disabled={!activeProvider || purging !== null}
               >
                 <Eraser className="mr-2 h-4 w-4" />
-                清理当前 host
+                清理访问域名
               </Button>
               <Button
                 variant="outline"
@@ -424,18 +381,18 @@ export default function CDNCacheManagement() {
             />
             <PurgeTab
               value="prefixes"
-              placeholder={"留空则清理当前站点根; 也可输入 /static/ 或完整 URL, 每行一个"}
+              placeholder={"留空则清理访问域名的全部路径; 也可输入 /static/ 或完整 URL, 每行一个"}
               text={purgePrefixes}
               onText={setPurgePrefixes}
               disabled={!activeProvider || purging !== null}
               loading={purging === "prefixes"}
               onSubmit={() => purgeListType("prefixes", purgePrefixes)}
               submitLabel="清理指定前缀"
-              hint="以 / 开头的相对路径会自动补全为当前 origin"
+              hint="以 / 开头的路径按「DNS」页登记的访问域名补全"
             />
             <PurgeTab
               value="hosts"
-              placeholder={"留空则清理当前 host; 也可输入其他 host, 每行一个"}
+              placeholder={"留空则清理全部访问域名; 也可输入其他 host, 每行一个"}
               text={purgeHosts}
               onText={setPurgeHosts}
               disabled={!activeProvider || purging !== null}
@@ -519,6 +476,13 @@ export default function CDNCacheManagement() {
                 : lastResult?.message || "未知错误"}
             </DialogDescription>
           </DialogHeader>
+          {!!lastResult?.targets?.length && (
+            <ul className="max-h-24 overflow-auto break-all font-mono text-sm">
+              {lastResult.targets.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          )}
           <div className="rounded-md bg-muted p-3">
             <p className="mb-2 text-xs text-muted-foreground">原始响应</p>
             <pre className="max-h-[40vh] overflow-auto text-xs">
