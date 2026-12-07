@@ -1219,9 +1219,9 @@ dependencies = [
 
 [[package]]
 name = "rust-web-utils"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1833c77a548e9453ae609063384af1e12eadc93b6b9a89b6324a2e47ca810857"
+checksum = "f458ffb676bc53b2f821c3ae8d8f0feaca7ac91908a7d371ef9937e613c2fb0c"
 dependencies = [
  "axum",
  "http",
