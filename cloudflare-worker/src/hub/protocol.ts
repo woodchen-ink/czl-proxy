@@ -152,6 +152,13 @@ export interface RuntimeStats {
 	gc_pause_max_ns: number;
 	rss_bytes: number; // 取不到为 0
 	sys_bytes: number;
+	// 以下字段旧版节点没有
+	num_workers?: number; // tokio worker 线程数
+	busy_sec?: number; // 窗口内全部 worker 忙碌时长之和
+	global_queue_depth?: number; // 全局队列等待调度的任务数 (瞬时)
+	open_fds?: number;
+	max_fds?: number; // 软上限, 不限为 0
+	threads?: number;
 }
 
 // LatencyHist 近 window_sec 内 <256KB 响应的耗时直方图, 与节点 metrics/latency_hist.rs 对齐

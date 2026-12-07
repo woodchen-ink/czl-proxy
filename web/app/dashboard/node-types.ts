@@ -31,14 +31,14 @@ export interface NodeProcess {
   num_cpu: number
   window_sec: number
   cpu_cores: number
-  gc_cpu_fraction: number
-  gc_per_min: number
-  gc_pause_avg_ms: number
-  gc_pause_max_ms: number
   rss_bytes: number
-  sys_bytes: number
-  heap_bytes: number
-  goroutines: number
+  tasks: number
+  num_workers: number
+  busy_fraction: number | null // tokio worker 繁忙度 0~1, 旧版节点为 null
+  global_queue_depth: number
+  open_fds: number
+  max_fds: number // 0 = 不限
+  threads: number
 }
 
 export interface NodeLatency {

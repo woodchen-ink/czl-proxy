@@ -50,7 +50,7 @@ function Mini({ label, value }: { label: string; value: string }) {
 }
 
 // MetricTiles 集群关键指标: 首行四个大数 (今日流量 / 实时带宽 / 命中率 / 5xx), 次行为辅助指标;
-// 进程级指标 (运行时间 / goroutine / 内存) 是单节点排障用的, 放在节点页, 不占集群首屏
+// 进程级指标 (运行时间 / 异步任务 / 内存) 是单节点排障用的, 放在节点页, 不占集群首屏
 export default function MetricTiles({ m, overview }: { m: MetricsLite | null; overview: NodesOverview | null }) {
   const today = overview?.cluster.today
   const codes = m?.status_code_stats ?? {}

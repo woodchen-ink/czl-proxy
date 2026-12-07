@@ -1,7 +1,8 @@
 /**
- * 节点进程指标的派生值: CPU 占用 / GC 开销 / 小响应延迟分位数
+ * 节点进程指标的派生值: CPU 占用 / tokio 繁忙度 / 内存 / 句柄 / 小响应延迟分位数
  *
- * 节点快照只带原始量 (窗口内的 CPU 秒、GC 次数与暂停、延迟直方图各档计数), 比例与分位数在这里算。
+ * 节点快照只带原始量 (窗口内的 CPU 秒与 worker 忙碌秒、延迟直方图各档计数), 比例与分位数在这里算。
+ * 快照的 `gc_*` 字段沿用 Go 版协议, Rust 节点恒为 0, 不再展示。
  * 旧版节点的快照没有这两个字段, 对应返回 null。
  */
 import type { LatencyHist, NodeSnapshot } from '../hub/protocol';
@@ -60,15 +61,16 @@ function deriveProcess(s: NodeSnapshot) {
 		window_sec: w,
 		// 占用的核数 (1 = 吃满一个核); 窗口为 0 (刚启动) 时没有可比的采样
 		cpu_cores: w > 0 ? r.cpu_sec / w : 0,
-		// GC 占进程 CPU 的比例; CPU 取系统记账, GC 是运行时估算, 口径不同故封顶到 1
-		gc_cpu_fraction: r.cpu_sec > 0 ? Math.min(1, r.gc_cpu_sec / r.cpu_sec) : 0,
-		gc_per_min: w > 0 ? (r.gc_count / w) * 60 : 0,
-		gc_pause_avg_ms: r.gc_count > 0 ? r.gc_pause_ns / r.gc_count / 1e6 : 0,
-		gc_pause_max_ms: r.gc_pause_max_ns / 1e6,
+		// tokio worker 繁忙度 (0~1): 窗口内忙碌秒 / (窗口 × worker 数); 旧版节点不报 worker 数时为 null
+		num_workers: r.num_workers ?? 0,
+		busy_fraction: r.num_workers && w > 0 ? Math.min(1, (r.busy_sec ?? 0) / (w * r.num_workers)) : null,
+		global_queue_depth: r.global_queue_depth ?? 0,
+		open_fds: r.open_fds ?? 0,
+		max_fds: r.max_fds ?? 0,
+		threads: r.threads ?? 0,
 		rss_bytes: r.rss_bytes,
-		sys_bytes: r.sys_bytes,
-		heap_bytes: s.memory_bytes,
-		goroutines: s.num_goroutine,
+		// 协议字段沿用 Go 版命名, Rust 节点上报的是 tokio 存活任务数
+		tasks: s.num_goroutine,
 	};
 }
 
