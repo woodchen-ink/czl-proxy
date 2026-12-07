@@ -19,6 +19,9 @@ fn main() -> anyhow::Result<()> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
 
+    // 句柄软上限 / panic 日志 / rustls 加密后端
+    rust_web_utils::bootutil::Boot::new().apply();
+
     // 同一镜像下有自更新程序时转交过去 (成功则不返回)
     czl_proxy::upgrade::launch(czl_proxy::version::build_time());
 

@@ -21,7 +21,7 @@ http-body = "1.1.0"
 md-5 = "0.11.0"
 percent-encoding = "2.3.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "stream"] }
-rust-web-utils = { version = "0.1.3", default-features = false, features = ["iputil", "axum"] }
+rust-web-utils = { version = "0.1.3", default-features = false, features = ["iputil", "axum", "bootutil-rustls"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.156"
 sha2 = "0.11.3"
